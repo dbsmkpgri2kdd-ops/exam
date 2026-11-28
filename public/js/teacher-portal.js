@@ -16,6 +16,8 @@
   let currentDraftQuestions = [];
   let activeGradingSubId = null;
   let latestAnalyticsData = null;
+  let currentAiSourceMode = 'topic';
+  let uploadedWordFileName = '';
 
   window.setAdminServerToken = function (token) {
     adminServerToken = token || null;
@@ -373,11 +375,192 @@
     return sel;
   }
 
+  window.switchTeacherAiSourceMode = function (mode) {
+    const validMode = mode === 'text' ? 'text' : mode === 'word' ? 'word' : 'topic';
+    currentAiSourceMode = validMode;
+
+    const btnMap = {
+      topic: document.getElementById('t-ai-mode-btn-topic'),
+      text: document.getElementById('t-ai-mode-btn-text'),
+      word: document.getElementById('t-ai-mode-btn-word'),
+    };
+    const activeCls = 'px-3 py-1.5 text-xs font-bold rounded-md bg-white text-indigo-700 shadow-sm transition-all';
+    const inactiveCls = 'px-3 py-1.5 text-xs font-bold rounded-md text-slate-600 hover:text-slate-900 transition-all';
+    Object.keys(btnMap).forEach((k) => {
+      if (btnMap[k]) btnMap[k].className = k === validMode ? activeCls : inactiveCls;
+    });
+
+    document.getElementById('t-ai-source-topic-panel')?.classList.toggle('hidden-element', validMode !== 'topic');
+    document.getElementById('t-ai-source-text-panel')?.classList.toggle('hidden-element', validMode !== 'text');
+    document.getElementById('t-ai-source-word-panel')?.classList.toggle('hidden-element', validMode !== 'word');
+    document.getElementById('t-ai-source-action-wrap')?.classList.toggle('hidden-element', validMode === 'topic');
+    document.getElementById('t-ai-focus-note-wrap')?.classList.toggle('hidden-element', validMode === 'topic');
+
+    window.onTeacherSourceActionChange();
+  };
+
+  window.updatePasteTextStats = function () {
+    const text = (document.getElementById('t-ai-paste-text')?.value || '').trim();
+    const chars = text.length;
+    const words = text ? text.split(/\s+/).filter(Boolean).length : 0;
+    const statsEl = document.getElementById('t-ai-paste-stats');
+    if (statsEl) statsEl.textContent = `${words} kata · ${chars} karakter`;
+  };
+
+  window.clearTeacherAiSourceText = function () {
+    const el = document.getElementById('t-ai-paste-text');
+    if (el) el.value = '';
+    window.updatePasteTextStats();
+  };
+
+  window.onTeacherSourceActionChange = function () {
+    const action = document.getElementById('t-ai-source-action')?.value || 'auto';
+    const extractWrap = document.getElementById('t-ai-extract-all-wrap');
+    const isExtract = currentAiSourceMode !== 'topic' && action === 'extract';
+    if (extractWrap) {
+      extractWrap.classList.toggle('hidden-element', !isExtract);
+    }
+    if (!isExtract) {
+      const cb = document.getElementById('t-ai-extract-all');
+      if (cb) cb.checked = false;
+    }
+    window.onTeacherExtractAllToggle();
+  };
+
+  window.onTeacherExtractAllToggle = function () {
+    const action = document.getElementById('t-ai-source-action')?.value || 'auto';
+    const extractAll =
+      currentAiSourceMode !== 'topic' &&
+      action === 'extract' &&
+      Boolean(document.getElementById('t-ai-extract-all')?.checked);
+
+    const countInput = document.getElementById('t-ai-count');
+    const pgInput = document.getElementById('t-ai-pg-count');
+    const esInput = document.getElementById('t-ai-essay-count');
+    if (countInput) countInput.disabled = extractAll;
+    if (pgInput) pgInput.disabled = extractAll;
+    if (esInput) esInput.disabled = extractAll;
+  };
+
+  window.onWordDragOver = function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    const dz = document.getElementById('t-ai-word-dropzone');
+    if (dz) {
+      dz.classList.add('border-indigo-500', 'bg-indigo-50/40');
+    }
+  };
+
+  window.onWordDragLeave = function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    const dz = document.getElementById('t-ai-word-dropzone');
+    if (dz) {
+      dz.classList.remove('border-indigo-500', 'bg-indigo-50/40');
+    }
+  };
+
+  window.onWordDrop = function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    window.onWordDragLeave(e);
+    const file = e.dataTransfer?.files?.[0];
+    if (file) handleWordFileUpload(file);
+  };
+
+  window.onWordFileInputChange = function (input) {
+    const file = input?.files?.[0];
+    if (file) handleWordFileUpload(file);
+  };
+
+  window.clearTeacherAiWordFile = function () {
+    uploadedWordFileName = '';
+    const fileInput = document.getElementById('t-ai-word-file');
+    if (fileInput) fileInput.value = '';
+    const textEl = document.getElementById('t-ai-word-text');
+    if (textEl) textEl.value = '';
+    document.getElementById('t-ai-word-preview-wrap')?.classList.add('hidden-element');
+    document.getElementById('t-ai-word-dropzone')?.classList.remove('hidden-element');
+  };
+
+  function readFileAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('Gagal membaca file dari perangkat.'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function handleWordFileUpload(file) {
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    if (!['doc', 'docx', 'rtf', 'txt'].includes(ext)) {
+      notify('Format file tidak didukung. Pilih file Word (.docx / .doc), .rtf, atau .txt.', 'error');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      notify('Ukuran file terlalu besar. Maksimal 10 MB.', 'error');
+      return;
+    }
+
+    const loader = document.getElementById('t-ai-word-loader');
+    const previewWrap = document.getElementById('t-ai-word-preview-wrap');
+    loader?.classList.remove('hidden-element');
+
+    try {
+      const base64Data = await readFileAsDataUrl(file);
+      const data = await apiFetch('/api/ai/extract-document', {
+        method: 'POST',
+        body: JSON.stringify({
+          fileName: file.name,
+          mimeType: file.type,
+          base64Data,
+        }),
+      });
+
+      uploadedWordFileName = data.fileName || file.name;
+      const textEl = document.getElementById('t-ai-word-text');
+      const infoEl = document.getElementById('t-ai-word-file-info');
+      if (textEl) textEl.value = data.text || '';
+      if (infoEl) {
+        infoEl.textContent = `${uploadedWordFileName} (${data.format || ext.toUpperCase()}) · ${data.wordCount || 0} kata · ${data.charCount || 0} karakter${data.truncated ? ' (dipotong 80rb karakter)' : ''}`;
+      }
+      previewWrap?.classList.remove('hidden-element');
+      document.getElementById('t-ai-word-dropzone')?.classList.add('hidden-element');
+
+      const titleInput = document.getElementById('t-pkg-title');
+      if (titleInput && !titleInput.value.trim()) {
+        titleInput.value = file.name.replace(/\.[^.]+$/, '').slice(0, 60);
+      }
+
+      notify(`Teks dari dokumen "${file.name}" berhasil diekstrak (${data.wordCount || 0} kata). Klik Generate Soal AI untuk memproses.`, 'success');
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      loader?.classList.add('hidden-element');
+    }
+  }
+
   window.generateTeacherAIQuestions = async function () {
     const kelas = (document.getElementById('t-ai-kelas')?.value || '').trim();
     const mapel = getSelectedMapelValue();
     const difficulty = document.getElementById('t-ai-difficulty')?.value || 'Sedang';
-    const specificMaterial = (document.getElementById('t-ai-materi')?.value || '').trim();
+    const specificMaterial =
+      currentAiSourceMode === 'topic'
+        ? (document.getElementById('t-ai-materi')?.value || '').trim()
+        : (document.getElementById('t-ai-focus-note')?.value || '').trim();
+    const sourceText =
+      currentAiSourceMode === 'text'
+        ? (document.getElementById('t-ai-paste-text')?.value || '').trim()
+        : currentAiSourceMode === 'word'
+        ? (document.getElementById('t-ai-word-text')?.value || '').trim()
+        : '';
+    const sourceAction = document.getElementById('t-ai-source-action')?.value || 'auto';
+    const extractAllFromSource =
+      currentAiSourceMode !== 'topic' &&
+      sourceAction === 'extract' &&
+      Boolean(document.getElementById('t-ai-extract-all')?.checked);
+
     const questionType = document.getElementById('t-ai-qtype')?.value || 'PG';
     const maxTotal = questionType === 'PG' ? 50 : questionType === 'ESAY' ? 20 : 70;
     const count = Math.max(1, Math.min(maxTotal, Number(document.getElementById('t-ai-count')?.value || 10)));
@@ -392,6 +575,15 @@
       notify('Pilih atau isi mata pelajaran terlebih dahulu.', 'error');
       return;
     }
+    if (currentAiSourceMode === 'text' && sourceText.length < 20) {
+      notify('Tempel teks materi atau soal minimal 20 karakter terlebih dahulu.', 'error');
+      document.getElementById('t-ai-paste-text')?.focus();
+      return;
+    }
+    if (currentAiSourceMode === 'word' && sourceText.length < 20) {
+      notify('Unggah dokumen Word (.doc / .docx) terlebih dahulu hingga teks terbaca.', 'error');
+      return;
+    }
 
     const btn = document.getElementById('btn-t-generate-ai');
     const loader = document.getElementById('t-ai-loader');
@@ -404,6 +596,10 @@
         mapel,
         difficulty,
         specificMaterial,
+        sourceMode: currentAiSourceMode,
+        sourceText: currentAiSourceMode === 'topic' ? undefined : sourceText,
+        sourceAction: currentAiSourceMode === 'topic' ? undefined : sourceAction,
+        extractAllFromSource,
         questionType,
         count: questionType === 'PG+ESAY' ? pgCount + essayCount : count,
         pgCount: questionType === 'PG+ESAY' ? pgCount : undefined,
@@ -422,9 +618,13 @@
       currentDraftQuestions = generated;
       const titleInput = document.getElementById('t-pkg-title');
       if (titleInput && !titleInput.value.trim()) {
-        titleInput.value = specificMaterial
-          ? `${mapel} · ${specificMaterial.slice(0, 42)}`
-          : `Evaluasi ${mapel} Kelas ${kelas}`;
+        if (currentAiSourceMode === 'word' && uploadedWordFileName) {
+          titleInput.value = uploadedWordFileName.replace(/\.[^.]+$/, '').slice(0, 60);
+        } else {
+          titleInput.value = specificMaterial
+            ? `${mapel} · ${specificMaterial.slice(0, 42)}`
+            : `Evaluasi ${mapel} Kelas ${kelas}`;
+        }
       }
       renderDraftQuestionEditor();
       notify(`${generated.length} butir soal berhasil dibuat AI! Periksa lalu klik Simpan Draft atau Publish Soal.`, 'success');
@@ -482,6 +682,8 @@
     if (titleEl) titleEl.value = '';
     const materiEl = document.getElementById('t-ai-materi');
     if (materiEl) materiEl.value = '';
+    const focusEl = document.getElementById('t-ai-focus-note');
+    if (focusEl) focusEl.value = '';
     renderDraftQuestionEditor();
   };
 
@@ -638,7 +840,11 @@
     const kelas = (document.getElementById('t-ai-kelas')?.value || '').trim();
     const mapel = getSelectedMapelValue();
     const difficulty = document.getElementById('t-ai-difficulty')?.value || 'Sedang';
-    const specificMaterial = (document.getElementById('t-ai-materi')?.value || '').trim();
+    const specificMaterial =
+      currentAiSourceMode === 'topic'
+        ? (document.getElementById('t-ai-materi')?.value || '').trim()
+        : (document.getElementById('t-ai-focus-note')?.value || '').trim() ||
+          (currentAiSourceMode === 'word' && uploadedWordFileName ? `Dokumen: ${uploadedWordFileName}` : 'Materi Teks Guru');
     const questionMode = document.getElementById('t-ai-qtype')?.value || 'PG';
     const kkm = Number(document.getElementById('t-pkg-kkm')?.value || 75);
     const title = (document.getElementById('t-pkg-title')?.value || '').trim() || `${mapel} · Kelas ${kelas}`;
