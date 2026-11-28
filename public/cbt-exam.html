@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CBT Exam Runner · PRIDA EXAMBRO</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.5;
+    }
+    button, input, textarea { font-family: inherit; }
+    button { cursor: pointer; border: 0; background: transparent; }
+    h1, h2, h3, p { margin: 0; }
+    .font-mono-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hidden { display: none !important; }
+    .min-h-screen { min-height: 100vh; }
+    .flex { display: flex; }
+    .flex-col { flex-direction: column; }
+    .flex-wrap { flex-wrap: wrap; }
+    .flex-1 { flex: 1 1 0%; }
+    .shrink-0 { flex-shrink: 0; }
+    .items-center { align-items: center; }
+    .items-start { align-items: flex-start; }
+    .justify-between { justify-content: space-between; }
+    .justify-center { justify-content: center; }
+    .justify-end { justify-content: flex-end; }
+    .grid { display: grid; }
+    .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+    .grid-cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .gap-2 { gap: 0.5rem; }
+    .gap-3 { gap: 0.75rem; }
+    .gap-3\.5 { gap: 0.875rem; }
+    .gap-4 { gap: 1rem; }
+    .gap-5 { gap: 1.25rem; }
+    .gap-6 { gap: 1.5rem; }
+    .space-y-2 > * + * { margin-top: 0.5rem; }
+    .space-y-3 > * + * { margin-top: 0.75rem; }
+
+    .w-full { width: 100%; }
+    .w-7 { width: 1.75rem; }
+    .w-8 { width: 2rem; }
+    .w-14 { width: 3.5rem; }
+    .h-7 { height: 1.75rem; }
+    .h-8 { height: 2rem; }
+    .h-10 { height: 2.5rem; }
+    .h-14 { height: 3.5rem; }
+    .max-w-md { max-width: 28rem; }
+    .max-w-xl { max-width: 36rem; }
+    .max-w-6xl { max-width: 72rem; }
+    .min-w-0 { min-width: 0; }
+
+    .mx-auto { margin-left: auto; margin-right: auto; }
+    .my-auto { margin-top: auto; margin-bottom: auto; }
+    .mt-0\.5 { margin-top: 0.125rem; }
+    .mb-1 { margin-bottom: 0.25rem; }
+    .mb-2 { margin-bottom: 0.5rem; }
+    .mb-3 { margin-bottom: 0.75rem; }
+    .mb-5 { margin-bottom: 1.25rem; }
+    .mb-6 { margin-bottom: 1.5rem; }
+
+    .p-4 { padding: 1rem; }
+    .p-5 { padding: 1.25rem; }
+    .p-6 { padding: 1.5rem; }
+    .p-8 { padding: 2rem; }
+    .p-10 { padding: 2.5rem; }
+    .p-12 { padding: 3rem; }
+    .px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
+    .px-4 { padding-left: 1rem; padding-right: 1rem; }
+    .px-5 { padding-left: 1.25rem; padding-right: 1.25rem; }
+    .py-1\.5 { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+    .py-2\.5 { padding-top: 0.625rem; padding-bottom: 0.625rem; }
+    .py-4 { padding-top: 1rem; padding-bottom: 1rem; }
+    .pt-0\.5 { padding-top: 0.125rem; }
+    .pt-4 { padding-top: 1rem; }
+    .pb-4 { padding-bottom: 1rem; }
+
+    .block { display: block; }
+    .text-left { text-align: left; }
+    .text-center { text-align: center; }
+    .text-right { text-align: right; }
+    .text-xs { font-size: 0.75rem; line-height: 1rem; }
+    .text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+    .text-base { font-size: 1rem; line-height: 1.5rem; }
+    .text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+    .text-xl { font-size: 1.25rem; line-height: 1.75rem; }
+    .font-medium { font-weight: 500; }
+    .font-semibold { font-weight: 600; }
+    .font-bold { font-weight: 700; }
+    .leading-relaxed { line-height: 1.625; }
+    .whitespace-nowrap { white-space: nowrap; }
+    .whitespace-pre-wrap { white-space: pre-wrap; }
+    .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .bg-white { background-color: #ffffff; }
+    .bg-slate-50 { background-color: #f8fafc; }
+    .bg-slate-100 { background-color: #f1f5f9; }
+    .bg-slate-900 { background-color: #0f172a; }
+    .bg-slate-900\/60 { background-color: rgba(15, 23, 42, 0.6); }
+    .bg-indigo-50\/70 { background-color: rgba(238, 242, 255, 0.7); }
+    .bg-indigo-600 { background-color: #4f46e5; }
+    .bg-emerald-50 { background-color: #ecfdf5; }
+    .bg-amber-50 { background-color: #fffbeb; }
+
+    .text-white { color: #ffffff; }
+    .text-slate-400 { color: #94a3b8; }
+    .text-slate-500 { color: #64748b; }
+    .text-slate-600 { color: #475569; }
+    .text-slate-700 { color: #334155; }
+    .text-slate-900 { color: #0f172a; }
+    .text-indigo-600 { color: #4f46e5; }
+    .text-indigo-700 { color: #4338ca; }
+    .text-emerald-700 { color: #047857; }
+    .text-emerald-800 { color: #065f46; }
+    .text-amber-600 { color: #d97706; }
+    .text-amber-800 { color: #92400e; }
+    .text-rose-700 { color: #be123c; }
+
+    .border { border: 1px solid #e2e8f0; }
+    .border-2 { border: 2px solid #e2e8f0; }
+    .border-b { border-bottom: 1px solid #e2e8f0; }
+    .border-t { border-top: 1px solid #e2e8f0; }
+    .border-t-indigo-600 { border-top-color: #4f46e5; }
+    .border-slate-100 { border-color: #f1f5f9; }
+    .border-slate-200 { border-color: #e2e8f0; }
+    .border-indigo-600 { border-color: #4f46e5; }
+    .border-emerald-200 { border-color: #a7f3d0; }
+    .border-emerald-300 { border-color: #6ee7b7; }
+    .border-amber-300 { border-color: #fcd34d; }
+    .border-rose-200 { border-color: #fecdd3; }
+
+    .rounded-lg { border-radius: 0.5rem; }
+    .rounded-xl { border-radius: 0.75rem; }
+    .rounded-full { border-radius: 9999px; }
+    .shadow-xl { box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 8px 10px -6px rgba(0,0,0,0.1); }
+    .ring-2 { box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #4f46e5; }
+
+    .outline-none { outline: none; }
+    .transition-colors { transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease; }
+    .transition-all { transition: all 0.15s ease; }
+
+    .hover\:bg-slate-50:hover { background-color: #f8fafc; }
+    .hover\:bg-slate-100:hover { background-color: #f1f5f9; }
+    .hover\:bg-slate-800:hover { background-color: #1e293b; }
+    .hover\:bg-indigo-700:hover { background-color: #4338ca; }
+    .focus\:border-indigo-500:focus { border-color: #6366f1; }
+    .focus\:bg-white:focus { background-color: #ffffff; }
+    .disabled\:opacity-40:disabled { opacity: 0.4; cursor: not-allowed; }
+    .disabled\:opacity-50:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .fixed { position: fixed; }
+    .inset-0 { top: 0; right: 0; bottom: 0; left: 0; }
+    .sticky { position: sticky; }
+    .top-6 { top: 1.5rem; }
+    .z-50 { z-index: 50; }
+    .backdrop-blur-sm { backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .animate-spin { animation: spin 0.8s linear infinite; }
+
+    @media (min-width: 768px) {
+      .md\:px-8 { padding-left: 2rem; padding-right: 2rem; }
+      .md\:p-8 { padding: 2rem; }
+      .md\:text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+      .md\:text-xl { font-size: 1.25rem; line-height: 1.75rem; }
+    }
+    @media (min-width: 1024px) {
+      .lg\:grid-cols-12 { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+      .lg\:col-span-4 { grid-column: span 4 / span 4; }
+      .lg\:col-span-8 { grid-column: span 8 / span 8; }
+      .lg\:col-span-12 { grid-column: span 12 / span 12; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Top Info Strip -->
+  <header class="bg-white border-b border-slate-200 px-4 md:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
+    <div class="min-w-0">
+      <p id="exam-meta" class="text-xs text-slate-500 font-medium truncate">Memuat paket soal...</p>
+      <h1 id="exam-title" class="text-lg md:text-xl font-bold text-slate-900 truncate mt-0.5">Ujian CBT</h1>
+    </div>
+    <div class="flex items-center gap-4 shrink-0">
+      <div class="text-right">
+        <p id="student-label" class="text-xs font-semibold text-slate-900">Peserta</p>
+        <p id="progress-label" class="text-xs text-slate-500 font-mono-num">0 / 0 terjawab</p>
+      </div>
+      <button
+        id="btn-open-submit"
+        type="button"
+        onclick="openSubmitModal()"
+        disabled
+        class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold rounded-lg transition-colors whitespace-nowrap"
+      >
+        Kumpulkan Jawaban
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main id="main-area" class="flex-1 max-w-6xl w-full mx-auto p-4 md:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <!-- Loading State -->
+    <div id="loading-state" class="lg:col-span-12 bg-white border border-slate-200 rounded-xl p-12 text-center">
+      <div class="w-8 h-8 border-2 border-slate-200 border-t-indigo-600 rounded-full animate-spin mx-auto mb-3"></div>
+      <p class="text-sm font-medium text-slate-600">Memuat butir soal ujian...</p>
+    </div>
+
+    <!-- Error State -->
+    <div id="error-state" class="hidden lg:col-span-12 bg-white border border-rose-200 rounded-xl p-10 text-center">
+      <h2 class="text-base font-bold text-rose-700 mb-2">Paket Soal Tidak Tersedia</h2>
+      <p id="error-message" class="text-sm text-slate-600"></p>
+    </div>
+
+    <!-- Question Canvas -->
+    <section id="question-stage" class="hidden lg:col-span-8 flex flex-col gap-5">
+      <div class="bg-white border border-slate-200 rounded-xl p-6 md:p-8">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-6 border-b border-slate-100">
+          <div class="flex items-center gap-2 text-xs font-semibold text-slate-500">
+            <span id="q-number" class="text-indigo-600 font-mono-num font-bold">Soal 1</span>
+            <span aria-hidden="true">·</span>
+            <span id="q-type-label">Pilihan Ganda</span>
+            <span aria-hidden="true">·</span>
+            <span id="q-score-label" class="font-mono-num">10 poin</span>
+          </div>
+          <button
+            id="btn-doubt"
+            type="button"
+            onclick="toggleDoubt()"
+            class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors"
+          >
+            Tandai Ragu-Ragu
+          </button>
+        </div>
+
+        <div id="q-text" class="text-base md:text-lg font-medium text-slate-900 leading-relaxed whitespace-pre-wrap mb-6"></div>
+
+        <!-- PG Options -->
+        <div id="pg-options" class="space-y-3"></div>
+
+        <!-- Esay Input -->
+        <div id="essay-box" class="hidden space-y-2">
+          <label for="essay-input" class="block text-xs font-semibold text-slate-600">Jawaban Uraian Anda</label>
+          <textarea
+            id="essay-input"
+            rows="7"
+            oninput="saveEssayAnswer(this.value)"
+            placeholder="Tuliskan jawaban uraian Anda dengan jelas dan runtut..."
+            class="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 outline-none focus:border-indigo-500 focus:bg-white transition-colors"
+          ></textarea>
+          <p id="essay-word-count" class="text-xs text-slate-400 font-mono-num text-right">0 kata</p>
+        </div>
+      </div>
+
+      <!-- Bottom Navigation -->
+      <div class="flex items-center justify-between gap-4">
+        <button
+          id="btn-prev"
+          type="button"
+          onclick="prevQuestion()"
+          class="px-5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-lg transition-colors disabled:opacity-40"
+        >
+          Sebelumnya
+        </button>
+        <button
+          id="btn-next"
+          type="button"
+          onclick="handleNextOrSubmit()"
+          class="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg transition-colors"
+        >
+          Soal Berikutnya
+        </button>
+      </div>
+    </section>
+
+    <!-- Question Navigator -->
+    <aside id="nav-sidebar" class="hidden lg:col-span-4">
+      <div class="bg-white border border-slate-200 rounded-xl p-6 sticky top-6">
+        <h2 class="text-sm font-bold text-slate-900 mb-1">Navigasi Nomor Soal</h2>
+        <p class="text-xs text-slate-500 mb-5">Klik nomor untuk berpindah butir soal.</p>
+
+        <div id="question-grid" class="grid grid-cols-5 gap-2 mb-6" style="max-height: 52vh; overflow-y: auto; padding: 3px;"></div>
+
+        <div class="pt-4 border-t border-slate-100 space-y-2 text-xs text-slate-500">
+          <div class="flex items-center justify-between">
+            <span>Sudah dijawab</span>
+            <span id="stat-answered" class="font-mono-num font-bold text-emerald-700">0</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span>Ragu-ragu</span>
+            <span id="stat-doubt" class="font-mono-num font-bold text-amber-600">0</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span>Belum dijawab</span>
+            <span id="stat-empty" class="font-mono-num font-bold text-slate-600">0</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Submitted Receipt -->
+    <section id="submitted-state" class="hidden lg:col-span-12 max-w-xl mx-auto w-full bg-white border border-slate-200 rounded-xl p-8 text-center my-auto">
+      <div class="w-14 h-14 bg-emerald-50 text-emerald-700 rounded-full flex items-center justify-center mx-auto mb-5 font-bold text-xl border border-emerald-200">
+        ✓
+      </div>
+      <h2 class="text-xl font-bold text-slate-900 mb-2">Jawaban Ujian Terkirim</h2>
+      <p class="text-sm text-slate-600 mb-6">
+        Terima kasih, jawaban Anda telah tersimpan di sistem guru untuk diproses penilaian dan umpan balik.
+      </p>
+
+      <div id="receipt-metrics" class="bg-slate-50 border border-slate-200 rounded-xl p-5 mb-6 text-left space-y-2 text-sm"></div>
+
+      <div id="receipt-finish-action" class="hidden mb-4">
+        <button
+          type="button"
+          onclick="requestParentFinish()"
+          class="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg transition-colors"
+        >
+          Keluar &amp; Akhiri Sesi Ujian
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-500 leading-relaxed">
+        Jika tombol <strong>Selesai</strong> di header Exambro sudah aktif, tekan tombol tersebut dan masukkan PIN pengawas untuk menutup sesi ujian.
+      </p>
+    </section>
+  </main>
+
+  <!-- Submit Confirmation Modal -->
+  <div id="submit-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4" style="z-index: 9999;">
+    <div class="bg-white border border-slate-200 rounded-xl max-w-md w-full p-6 shadow-xl">
+      <h3 class="text-lg font-bold text-slate-900 mb-2">Kumpulkan Jawaban Sekarang?</h3>
+      <p id="submit-summary-text" class="text-sm text-slate-600 mb-4 leading-relaxed"></p>
+      <div id="submit-error-box" class="hidden mb-4 p-3 rounded-lg bg-amber-50 border border-amber-300 text-xs text-amber-800 leading-relaxed"></div>
+      <div class="flex items-center justify-end gap-3">
+        <button
+          id="btn-cancel-submit"
+          type="button"
+          onclick="closeSubmitModal()"
+          class="px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
+        >
+          Periksa Kembali
+        </button>
+        <button
+          id="btn-confirm-submit"
+          type="button"
+          onclick="submitExamAnswers()"
+          class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg transition-colors"
+        >
+          Ya, Kumpulkan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const packageId = params.get('packageId') || '';
+    const studentId = params.get('studentId') || ('std_' + Math.random().toString(36).slice(2, 10));
+    const studentName = params.get('studentName') || 'Peserta Ujian';
+    const studentClass = params.get('studentClass') || 'Umum';
+    const studentNis = params.get('studentNis') || '';
+    const examId = params.get('examId') || '';
+
+    let pkg = null;
+    let currentIdx = 0;
+    const answers = {};
+    const doubts = {};
+    const draftStorageKey = `cbt_draft_${packageId}_${studentId}`;
+    const pendingParentSubmissions = new Map();
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function syncDraftToParent() {
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({
+            type: 'PRIDA_CBT_SYNC_DRAFT',
+            payload: {
+              packageId,
+              studentId,
+              studentName,
+              studentClass,
+              studentNis,
+              examId,
+              answers: { ...answers },
+            },
+          }, '*');
+        }
+      } catch {}
+    }
+
+    function restoreDraft() {
+      try {
+        const raw = localStorage.getItem(draftStorageKey);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.answers === 'object') {
+          Object.assign(answers, parsed.answers);
+        }
+        if (parsed && typeof parsed.doubts === 'object') {
+          Object.assign(doubts, parsed.doubts);
+        }
+      } catch {}
+    }
+
+    function saveDraft() {
+      try {
+        localStorage.setItem(draftStorageKey, JSON.stringify({ answers, doubts }));
+      } catch {}
+      syncDraftToParent();
+    }
+
+    function notifyParentReady() {
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'PRIDA_CBT_READY', packageId }, '*');
+        }
+      } catch {}
+    }
+
+    function requestParentFinish() {
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'PRIDA_CBT_REQUEST_FINISH', packageId }, '*');
+        }
+      } catch {}
+    }
+
+    function readCachedPackage() {
+      try {
+        if (window.parent && window.parent !== window && window.parent.__cbtPackageCache?.[packageId]) {
+          return window.parent.__cbtPackageCache[packageId];
+        }
+      } catch {}
+      try {
+        const raw = sessionStorage.getItem(`prida_cbt_pkg_${packageId}`);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.pkg && Date.now() - (parsed.ts || 0) < 120000) {
+            return parsed.pkg;
+          }
+        }
+      } catch {}
+      return null;
+    }
+
+    function writeCachedPackage(packageData) {
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.__cbtPackageCache = window.parent.__cbtPackageCache || {};
+          window.parent.__cbtPackageCache[packageId] = packageData;
+        }
+      } catch {}
+      try {
+        sessionStorage.setItem(`prida_cbt_pkg_${packageId}`, JSON.stringify({ ts: Date.now(), pkg: packageData }));
+      } catch {}
+    }
+
+    function mountPackage(packageData) {
+      pkg = packageData;
+      document.getElementById('exam-title').textContent = pkg.title || pkg.mapel;
+      document.getElementById('exam-meta').textContent = `${pkg.mapel} · Kelas ${pkg.kelas} · Guru: ${pkg.teacherName}`;
+
+      document.getElementById('loading-state').classList.add('hidden');
+      document.getElementById('question-stage').classList.remove('hidden');
+      document.getElementById('nav-sidebar').classList.remove('hidden');
+      document.getElementById('btn-open-submit').disabled = false;
+
+      if (window.parent && window.parent !== window) {
+        document.getElementById('receipt-finish-action').classList.remove('hidden');
+      }
+
+      renderCurrentQuestion();
+      renderNavigator();
+      syncDraftToParent();
+      notifyParentReady();
+    }
+
+    async function initCbt() {
+      document.getElementById('student-label').textContent = `${studentName} · ${studentClass}`;
+
+      if (!packageId) {
+        showError('Parameter packageId tidak ditemukan pada tautan ujian.');
+        return;
+      }
+
+      restoreDraft();
+
+      const cachedPkg = readCachedPackage();
+      if (cachedPkg) {
+        mountPackage(cachedPkg);
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/cbt/packages/${encodeURIComponent(packageId)}`, { cache: 'no-store' });
+        const data = await res.json();
+        if (!res.ok || !data.package) {
+          throw new Error(data.error || 'Paket soal tidak ditemukan.');
+        }
+
+        writeCachedPackage(data.package);
+        mountPackage(data.package);
+      } catch (err) {
+        showError(err.message || 'Gagal memuat soal ujian.');
+      }
+    }
+
+    function showError(msg) {
+      document.getElementById('loading-state').classList.add('hidden');
+      document.getElementById('error-message').textContent = msg;
+      document.getElementById('error-state').classList.remove('hidden');
+      notifyParentReady();
+    }
+
+    function renderCurrentQuestion() {
+      if (!pkg || !pkg.questions.length) return;
+      const q = pkg.questions[currentIdx];
+      const total = pkg.questions.length;
+
+      document.getElementById('q-number').textContent = `Soal ${currentIdx + 1} dari ${total}`;
+      document.getElementById('q-type-label').textContent = q.type === 'ESAY' ? 'Esay / Uraian' : 'Pilihan Ganda';
+      document.getElementById('q-score-label').textContent = `${q.maxScore} poin`;
+      document.getElementById('q-text').textContent = q.question;
+
+      const doubtBtn = document.getElementById('btn-doubt');
+      const isDoubt = Boolean(doubts[q.id]);
+      doubtBtn.textContent = isDoubt ? 'Batalkan Ragu-Ragu' : 'Tandai Ragu-Ragu';
+      doubtBtn.className = isDoubt
+        ? 'px-3 py-1.5 text-xs font-semibold rounded-lg border border-amber-300 bg-amber-50 text-amber-800 transition-colors'
+        : 'px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors';
+
+      const pgBox = document.getElementById('pg-options');
+      const essayBox = document.getElementById('essay-box');
+
+      if (q.type === 'ESAY') {
+        pgBox.classList.add('hidden');
+        essayBox.classList.remove('hidden');
+        const input = document.getElementById('essay-input');
+        input.value = answers[q.id] || '';
+        updateWordCount(input.value);
+      } else {
+        essayBox.classList.add('hidden');
+        pgBox.classList.remove('hidden');
+        const selected = (answers[q.id] || '').trim();
+        pgBox.innerHTML = (q.options || [])
+          .map((opt, idx) => {
+            const letter = opt.trim().match(/^([A-E])[\.\)\s]/i)?.[1]?.toUpperCase() || String.fromCharCode(65 + idx);
+            const active = selected === letter;
+            return `
+              <button
+                type="button"
+                onclick="selectPgOption('${letter}')"
+                class="w-full text-left p-4 rounded-xl border transition-all flex items-start gap-3.5 ${
+                  active
+                    ? 'border-indigo-600 bg-indigo-50/70 text-slate-900'
+                    : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                }"
+              >
+                <span class="w-7 h-7 rounded-lg text-xs font-bold font-mono-num flex items-center justify-center shrink-0 ${
+                  active ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'
+                }">${letter}</span>
+                <span class="text-sm leading-relaxed pt-0.5">${escapeHtml(opt.replace(/^[A-E][\.\)]\s*/i, ''))}</span>
+              </button>
+            `;
+          })
+          .join('');
+      }
+
+      document.getElementById('btn-prev').disabled = currentIdx === 0;
+      const nextBtn = document.getElementById('btn-next');
+      if (currentIdx === total - 1) {
+        nextBtn.textContent = 'Selesai & Kumpulkan';
+        nextBtn.className = 'px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg transition-colors';
+      } else {
+        nextBtn.textContent = 'Soal Berikutnya';
+        nextBtn.className = 'px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg transition-colors';
+      }
+    }
+
+    function handleNextOrSubmit() {
+      if (!pkg || !pkg.questions.length) return;
+      if (currentIdx >= pkg.questions.length - 1) {
+        openSubmitModal();
+      } else {
+        nextQuestion();
+      }
+    }
+
+    function selectPgOption(letter) {
+      const q = pkg.questions[currentIdx];
+      answers[q.id] = letter;
+      saveDraft();
+      renderCurrentQuestion();
+      renderNavigator();
+    }
+
+    function saveEssayAnswer(val) {
+      const q = pkg.questions[currentIdx];
+      answers[q.id] = val;
+      updateWordCount(val);
+      saveDraft();
+      renderNavigator();
+    }
+
+    function updateWordCount(text) {
+      const words = String(text || '').trim().split(/\s+/).filter(Boolean).length;
+      document.getElementById('essay-word-count').textContent = `${words} kata`;
+    }
+
+    function toggleDoubt() {
+      const q = pkg.questions[currentIdx];
+      doubts[q.id] = !doubts[q.id];
+      saveDraft();
+      renderCurrentQuestion();
+      renderNavigator();
+    }
+
+    function prevQuestion() {
+      if (currentIdx > 0) {
+        currentIdx -= 1;
+        renderCurrentQuestion();
+        renderNavigator();
+      }
+    }
+
+    function nextQuestion() {
+      if (pkg && currentIdx < pkg.questions.length - 1) {
+        currentIdx += 1;
+        renderCurrentQuestion();
+        renderNavigator();
+      }
+    }
+
+    function jumpToQuestion(idx) {
+      currentIdx = idx;
+      renderCurrentQuestion();
+      renderNavigator();
+    }
+
+    function renderNavigator() {
+      if (!pkg) return;
+      let answeredCount = 0;
+      let doubtCount = 0;
+
+      const grid = document.getElementById('question-grid');
+      grid.innerHTML = pkg.questions
+        .map((q, idx) => {
+          const hasAns = Boolean(String(answers[q.id] || '').trim());
+          const isDoubt = Boolean(doubts[q.id]);
+          const isCurrent = idx === currentIdx;
+          if (hasAns) answeredCount += 1;
+          if (isDoubt) doubtCount += 1;
+
+          let cls = 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100';
+          if (isDoubt) cls = 'bg-amber-50 text-amber-800 border-amber-300';
+          else if (hasAns) cls = 'bg-emerald-50 text-emerald-800 border-emerald-300';
+
+          const ring = isCurrent ? 'ring-2 ring-indigo-600 ring-offset-1' : '';
+          return `
+            <button
+              type="button"
+              onclick="jumpToQuestion(${idx})"
+              class="h-10 rounded-lg border text-xs font-bold font-mono-num transition-all ${cls} ${ring}"
+            >
+              ${idx + 1}
+            </button>
+          `;
+        })
+        .join('');
+
+      const total = pkg.questions.length;
+      document.getElementById('progress-label').textContent = `${answeredCount} / ${total} terjawab`;
+      document.getElementById('stat-answered').textContent = String(answeredCount);
+      document.getElementById('stat-doubt').textContent = String(doubtCount);
+      document.getElementById('stat-empty').textContent = String(total - answeredCount);
+    }
+
+    function openSubmitModal() {
+      if (!pkg) return;
+      const total = pkg.questions.length;
+      const answeredCount = pkg.questions.filter((q) => Boolean(String(answers[q.id] || '').trim())).length;
+      const emptyCount = total - answeredCount;
+      document.getElementById('submit-summary-text').textContent =
+        emptyCount > 0
+          ? `Anda telah menjawab ${answeredCount} dari ${total} soal (${emptyCount} soal belum dijawab). Setelah dikumpulkan, jawaban tidak dapat diubah lagi.`
+          : `Seluruh ${total} butir soal telah terjawab. Pastikan Anda sudah memeriksa kembali jawaban sebelum mengumpulkan.`;
+      const errBox = document.getElementById('submit-error-box');
+      if (errBox) {
+        errBox.textContent = '';
+        errBox.classList.add('hidden');
+      }
+      const btn = document.getElementById('btn-confirm-submit');
+      if (btn && !isSubmitting) {
+        btn.disabled = false;
+        btn.textContent = 'Ya, Kumpulkan';
+      }
+      document.getElementById('submit-modal').classList.remove('hidden');
+    }
+
+    function closeSubmitModal() {
+      if (isSubmitting) return;
+      document.getElementById('submit-modal').classList.add('hidden');
+    }
+
+    let isSubmitting = false;
+    let hasSubmitted = false;
+
+    function notifyParentSubmitted(sub) {
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'PRIDA_CBT_SUBMITTED', packageId, submission: sub }, '*');
+        }
+      } catch {}
+    }
+
+    function resolveSubmissionUrl() {
+      try {
+        return new URL('/api/submissions', window.location.origin).toString();
+      } catch {
+        return '/api/submissions';
+      }
+    }
+
+    async function directFetchSubmission(payload, timeoutMs = 8000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(resolveSubmissionUrl(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          cache: 'no-store',
+          signal: controller.signal,
+          body: JSON.stringify(payload),
+        });
+        clearTimeout(timer);
+        const rawText = await res.text();
+        let data = {};
+        try {
+          data = rawText ? JSON.parse(rawText) : {};
+        } catch {
+          throw new Error(`Respons server tidak valid (HTTP ${res.status}).`);
+        }
+        if (!res.ok) {
+          throw new Error(data.error || `Gagal mengirim jawaban (HTTP ${res.status}).`);
+        }
+        return data;
+      } catch (err) {
+        clearTimeout(timer);
+        if (err?.name === 'AbortError') {
+          throw new Error('Koneksi ke server lambat / timeout.');
+        }
+        throw err;
+      }
+    }
+
+    function relaySubmissionViaParent(payload, timeoutMs = 9000) {
+      return new Promise((resolve, reject) => {
+        if (!window.parent || window.parent === window) {
+          reject(new Error('Parent bridge tidak tersedia.'));
+          return;
+        }
+        const requestId = 'subreq_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+        const timer = setTimeout(() => {
+          pendingParentSubmissions.delete(requestId);
+          reject(new Error('Relay pengiriman ke halaman utama timeout.'));
+        }, timeoutMs);
+
+        pendingParentSubmissions.set(requestId, {
+          resolve: (data) => {
+            clearTimeout(timer);
+            resolve(data);
+          },
+          reject: (err) => {
+            clearTimeout(timer);
+            reject(err);
+          },
+        });
+
+        try {
+          window.parent.postMessage({ type: 'PRIDA_CBT_SUBMIT_REQUEST', requestId, payload }, '*');
+        } catch (err) {
+          clearTimeout(timer);
+          pendingParentSubmissions.delete(requestId);
+          reject(err);
+        }
+      });
+    }
+
+    async function postSubmissionWithFallback(payload) {
+      let lastError = null;
+      try {
+        return await directFetchSubmission(payload, 7500);
+      } catch (err) {
+        lastError = err;
+      }
+
+      if (window.parent && window.parent !== window) {
+        try {
+          return await relaySubmissionViaParent(payload, 9000);
+        } catch (relayErr) {
+          lastError = relayErr;
+        }
+      }
+
+      try {
+        return await directFetchSubmission(payload, 8000);
+      } catch (retryErr) {
+        throw retryErr || lastError || new Error('Gagal mengirim jawaban ke server.');
+      }
+    }
+
+    async function submitExamAnswers(options = {}) {
+      const silent = Boolean(options && options.silent);
+      if (hasSubmitted || isSubmitting || !pkg) return true;
+      isSubmitting = true;
+
+      const btn = document.getElementById('btn-confirm-submit');
+      const cancelBtn = document.getElementById('btn-cancel-submit');
+      const openBtn = document.getElementById('btn-open-submit');
+      const errBox = document.getElementById('submit-error-box');
+      if (errBox) errBox.classList.add('hidden');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Mengirim...';
+      }
+      if (cancelBtn) cancelBtn.disabled = true;
+      if (openBtn) openBtn.disabled = true;
+
+      try {
+        const data = await postSubmissionWithFallback({
+          packageId,
+          studentId,
+          studentName,
+          studentClass,
+          studentNis,
+          examId,
+          answers,
+        });
+
+        hasSubmitted = true;
+        localStorage.removeItem(draftStorageKey);
+        isSubmitting = false;
+        closeSubmitModal();
+        document.getElementById('question-stage').classList.add('hidden');
+        document.getElementById('nav-sidebar').classList.add('hidden');
+        if (openBtn) openBtn.classList.add('hidden');
+
+        const sub = data.submission;
+        const metricsHtml = [
+          `<div class="flex justify-between"><span class="text-slate-500">Mata Pelajaran</span><span class="font-bold text-slate-900">${escapeHtml(pkg.mapel)}</span></div>`,
+          `<div class="flex justify-between"><span class="text-slate-500">Peserta</span><span class="font-bold text-slate-900">${escapeHtml(studentName)} (${escapeHtml(studentClass)})</span></div>`,
+          sub.pgMaxScore > 0
+            ? `<div class="flex justify-between"><span class="text-slate-500">Skor Pilihan Ganda (Otomatis)</span><span class="font-mono-num font-bold text-indigo-700">${sub.pgScore} / ${sub.pgMaxScore}</span></div>`
+            : '',
+          sub.hasEssay
+            ? `<div class="flex justify-between"><span class="text-slate-500">Status Soal Esay</span><span class="font-bold text-amber-700">Menunggu Penilaian Guru</span></div>`
+            : `<div class="flex justify-between"><span class="text-slate-500">Nilai Akhir</span><span class="font-mono-num font-bold text-emerald-700">${sub.totalScore}</span></div>`,
+        ]
+          .filter(Boolean)
+          .join('');
+
+        document.getElementById('receipt-metrics').innerHTML = metricsHtml;
+        document.getElementById('submitted-state').classList.remove('hidden');
+        notifyParentSubmitted(sub);
+        return true;
+      } catch (err) {
+        isSubmitting = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Kirim Ulang';
+        }
+        if (cancelBtn) cancelBtn.disabled = false;
+        if (openBtn) openBtn.disabled = false;
+        if (!silent) {
+          if (errBox) {
+            errBox.textContent = 'Gagal mengirim jawaban: ' + (err.message || err) + ' Silakan tekan "Kirim Ulang".';
+            errBox.classList.remove('hidden');
+          }
+          document.getElementById('submit-modal').classList.remove('hidden');
+        }
+        try {
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'PRIDA_CBT_SUBMIT_FAILED', error: err.message || String(err) }, '*');
+          }
+        } catch {}
+        return false;
+      }
+    }
+
+    window.addEventListener('message', (ev) => {
+      if (!ev || !ev.data) return;
+      if (ev.data.type === 'PRIDA_CBT_SUBMIT_RESPONSE' && ev.data.requestId) {
+        const pending = pendingParentSubmissions.get(ev.data.requestId);
+        if (pending) {
+          pendingParentSubmissions.delete(ev.data.requestId);
+          if (ev.data.ok) {
+            pending.resolve(ev.data.data);
+          } else {
+            pending.reject(new Error(ev.data.error || 'Gagal mengirim lewat parent bridge.'));
+          }
+        }
+      } else if (ev.data.type === 'PRIDA_CBT_AUTO_SUBMIT') {
+        if (hasSubmitted) {
+          notifyParentSubmitted(null);
+        } else {
+          submitExamAnswers({ silent: true });
+        }
+      }
+    });
+
+    initCbt();
+  </script>
+</body>
+</html>
