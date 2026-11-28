@@ -1387,7 +1387,7 @@ async function handleLogin() {
     loginBtn.disabled = true; loginBtn.innerHTML = "Memverifikasi...";
     try {
         if (currentRole === 'admin') {
-            if (userIdInput.value === 'admin' && pwd === 'admin123') { 
+            if (userIdInput.value === 'admin' && pwd === 'admin12345') { 
                 user = { id: 'admin', nama: 'Administrator' }; currentRole = 'admin'; setRole('admin'); 
                 localStorage.setItem('exambro_session', JSON.stringify({ role: 'admin', user, time: Date.now() })); 
                 showPage('admin-page'); syncOwnerAdProtection(true); syncAdminData(); initAdminPeer(); startMonitorFeed();
