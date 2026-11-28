@@ -5,6 +5,8 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import JSZip from 'jszip';
+import mammoth from 'mammoth';
+import WordExtractor from 'word-extractor';
 import { GoogleGenAI, Type } from '@google/genai';
 import { createServer as createViteServer } from 'vite';
 import {
@@ -139,9 +141,104 @@ function sanitizeQuestions(rawQuestions: unknown[]): QuestionItem[] {
     .filter((item): item is QuestionItem => item !== null);
 }
 
+function setNoCacheHeaders(res: Response): void {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  res.setHeader('Surrogate-Control', 'no-store');
+}
+
+function normalizeExtractedText(raw: string): string {
+  return raw
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .replace(/\u0000/g, '')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function stripRtfText(rtf: string): string {
+  return rtf
+    .replace(/\\par[d]?/g, '\n')
+    .replace(/\\tab/g, '\t')
+    .replace(/\\'([0-9a-fA-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/\{\\[^{}]*\}/g, ' ')
+    .replace(/\\[a-z]+-?\d* ?/gi, '')
+    .replace(/[{}]/g, '')
+    .trim();
+}
+
+async function extractTextFromDocxXmlFallback(buffer: Buffer): Promise<string> {
+  const zip = await JSZip.loadAsync(buffer);
+  const xmlFiles = Object.keys(zip.files)
+    .filter((name) => /^word\/(document|header\d+|footer\d+)\.xml$/i.test(name))
+    .sort((a, b) => (a === 'word/document.xml' ? -1 : b === 'word/document.xml' ? 1 : a.localeCompare(b)));
+
+  const parts: string[] = [];
+  for (const fileName of xmlFiles) {
+    const file = zip.file(fileName);
+    if (!file) continue;
+    const xml = await file.async('string');
+    const withBreaks = xml
+      .replace(/<\/w:p>/g, '\n')
+      .replace(/<w:br[^>]*\/>/g, '\n')
+      .replace(/<w:tab[^>]*\/>/g, '\t')
+      .replace(/<\/w:tc>/g, ' | ')
+      .replace(/<[^>]+>/g, '')
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&apos;/g, "'");
+    if (withBreaks.trim()) {
+      parts.push(withBreaks.trim());
+    }
+  }
+  return normalizeExtractedText(parts.join('\n\n'));
+}
+
+async function extractTextFromWordBuffer(fileName: string, buffer: Buffer): Promise<{ text: string; format: string }> {
+  const ext = path.extname(fileName).toLowerCase();
+
+  if (ext === '.docx') {
+    let text = '';
+    try {
+      const result = await mammoth.extractRawText({ buffer });
+      text = normalizeExtractedText(result.value || '');
+    } catch {
+      text = '';
+    }
+    if (!text) {
+      text = await extractTextFromDocxXmlFallback(buffer);
+    }
+    return { text, format: 'DOCX' };
+  }
+
+  if (ext === '.doc') {
+    const extractor = new WordExtractor();
+    const doc = await extractor.extract(buffer);
+    const body = doc.getBody() || '';
+    const headers = typeof doc.getHeaders === 'function' ? doc.getHeaders() || '' : '';
+    const text = normalizeExtractedText([headers, body].filter(Boolean).join('\n\n'));
+    return { text, format: 'DOC' };
+  }
+
+  if (ext === '.rtf') {
+    const raw = buffer.toString('utf-8');
+    return { text: normalizeExtractedText(stripRtfText(raw)), format: 'RTF' };
+  }
+
+  if (ext === '.txt') {
+    return { text: normalizeExtractedText(buffer.toString('utf-8')), format: 'TXT' };
+  }
+
+  throw new Error('Format file tidak didukung. Gunakan file Microsoft Word (.doc / .docx), .rtf, atau .txt.');
+}
+
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '4mb' }));
+  app.use(express.json({ limit: '15mb' }));
 
   // Ensure store is initialized on startup
   getStore();
@@ -279,13 +376,69 @@ async function startServer() {
   // =========================================================================
   // 2. SERVER-SIDE GEMINI AI QUESTION GENERATOR & ESSAY GRADING ASSISTANT
   // =========================================================================
+  app.post('/api/ai/extract-document', async (req, res) => {
+    try {
+      const fileName = String(req.body?.fileName || '').trim();
+      const base64DataRaw = String(req.body?.base64Data || '').trim();
+      if (!fileName || !base64DataRaw) {
+        return res.status(400).json({ error: 'File dokumen Word tidak valid atau kosong.' });
+      }
+
+      const base64Clean = base64DataRaw.includes(',') ? base64DataRaw.split(',').pop() || '' : base64DataRaw;
+      const buffer = Buffer.from(base64Clean, 'base64');
+      if (buffer.length === 0) {
+        return res.status(400).json({ error: 'Isi file dokumen kosong.' });
+      }
+      if (buffer.length > 10 * 1024 * 1024) {
+        return res.status(400).json({ error: 'Ukuran file maksimal 10 MB.' });
+      }
+
+      const { text, format } = await extractTextFromWordBuffer(fileName, buffer);
+      if (!text || text.length < 10) {
+        return res.status(422).json({
+          error:
+            'Tidak ditemukan teks yang dapat dibaca pada file ini. Pastikan dokumen Word berisi teks (bukan gambar hasil scan) dan tidak terkunci password.',
+        });
+      }
+
+      const trimmedText = text.slice(0, 80000);
+      const wordCount = trimmedText.split(/\s+/).filter(Boolean).length;
+
+      return res.json({
+        fileName,
+        format,
+        text: trimmedText,
+        charCount: trimmedText.length,
+        wordCount,
+        truncated: text.length > 80000,
+      });
+    } catch (err: unknown) {
+      console.error('Extract document error:', err);
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'Gagal membaca dokumen Word. Pastikan file berformat .doc atau .docx yang tidak rusak.';
+      return res.status(400).json({ error: message });
+    }
+  });
+
   app.post('/api/ai/generate-questions', async (req, res) => {
     try {
-      // Support both legacy { topic, count } and full Teacher Generator params
+      // Support legacy { topic, count }, topic-based, copy-paste text, and Word/Doc extraction
       const kelas = String(req.body?.kelas || '').trim();
       const mapel = String(req.body?.mapel || req.body?.topic || '').trim();
       const difficulty = String(req.body?.difficulty || 'Sedang').trim();
       const specificMaterial = String(req.body?.specificMaterial || '').trim();
+      const sourceModeRaw = String(req.body?.sourceMode || 'topic').trim().toLowerCase();
+      const sourceMode: 'topic' | 'text' | 'word' =
+        sourceModeRaw === 'text' ? 'text' : sourceModeRaw === 'word' ? 'word' : 'topic';
+      const sourceTextRaw = String(req.body?.sourceText || '').trim();
+      const sourceText = sourceTextRaw.slice(0, 80000);
+      const sourceActionRaw = String(req.body?.sourceAction || 'auto').trim().toLowerCase();
+      const sourceAction: 'auto' | 'generate' | 'extract' =
+        sourceActionRaw === 'generate' ? 'generate' : sourceActionRaw === 'extract' ? 'extract' : 'auto';
+      const extractAllFromSource = Boolean(req.body?.extractAllFromSource);
+
       const questionTypeRaw = String(req.body?.questionType || 'PG').trim().toUpperCase();
       const questionType: PackageQuestionMode =
         questionTypeRaw === 'ESAY'
@@ -314,8 +467,16 @@ async function startServer() {
         }
       }
 
-      if (!mapel) {
+      if (!mapel && sourceMode === 'topic') {
         return res.status(400).json({ error: 'Mata pelajaran atau topik materi wajib diisi.' });
+      }
+      if ((sourceMode === 'text' || sourceMode === 'word') && sourceText.length < 20) {
+        return res.status(400).json({
+          error:
+            sourceMode === 'word'
+              ? 'Isi dokumen Word kosong atau terlalu singkat (minimal 20 karakter).'
+              : 'Teks yang ditempel terlalu singkat (minimal 20 karakter).',
+        });
       }
       if (!process.env.GEMINI_API_KEY) {
         return res.status(503).json({
@@ -323,10 +484,16 @@ async function startServer() {
         });
       }
 
+      const resolvedMapel = mapel || 'Umum';
       const levelContext = kelas ? `Kelas ${kelas}` : 'Sekolah Menengah (SMA/SMK/SMP)';
-      const materialContext = specificMaterial
-        ? `Materi spesifik yang wajib diujikan: "${specificMaterial}".`
-        : 'Cakup kompetensi inti kurikulum terbaru (Kurikulum Merdeka) untuk mata pelajaran dan jenjang kelas tersebut.';
+      const materialContext =
+        sourceMode === 'topic'
+          ? specificMaterial
+            ? `Materi spesifik yang wajib diujikan: "${specificMaterial}".`
+            : 'Cakup kompetensi inti kurikulum terbaru (Kurikulum Merdeka) untuk mata pelajaran dan jenjang kelas tersebut.'
+          : specificMaterial
+          ? `Fokus tambahan dari guru: "${specificMaterial}".`
+          : '';
 
       const difficultyGuide =
         difficulty === 'Mudah'
@@ -336,6 +503,20 @@ async function startServer() {
           : difficulty === 'Campuran'
           ? 'Campuran proporsional antara Mudah (C1-C2), Sedang (C3), dan Sulit HOTS (C4-C5).'
           : 'Sedang (MOTS: C3 Menerapkan, aplikasi konsep pada masalah nyata).';
+
+      const sourceInstruction =
+        sourceMode === 'topic'
+          ? ''
+          : sourceAction === 'generate'
+          ? 'INSTRUKSI SUMBER TEKS/DOKUMEN: Susun butir soal BARU yang seluruh fakta, konsep, dan konteksnya bersumber akurat dari TEKS SUMBER di bawah ini.'
+          : sourceAction === 'extract'
+          ? 'INSTRUKSI EKSTRAKSI SOAL: Ekstrak dan rapikan butir-butir soal yang sudah ada di dalam TEKS SUMBER di bawah ini menjadi format ujian terstruktur. Pertahankan inti pertanyaan/opsi dari teks asli, perbaiki penomoran/opsi (A., B., C., D./E.), dan lengkapi kunci jawaban, pembahasan, serta rubrik penilaian jika belum tersedia pada teks sumber.'
+          : 'INSTRUKSI DETEKSI CERDAS SUMBER: Periksa isi TEKS SUMBER di bawah ini. Jika teks sudah berupa daftar pertanyaan/soal ujian, ekstrak & rapikan soal-soal tersebut ke format JSON terstruktur (lengkapi kunci jawaban, pembahasan, & rubrik bila kosong); jika teks berupa materi bacaan/modul/artikel, buatlah butir soal baru yang akurat berdasarkan teks tersebut.';
+
+      const sourceBlock =
+        sourceMode === 'topic'
+          ? ''
+          : `\n=== AWAL TEKS SUMBER (${sourceMode === 'word' ? 'DOKUMEN WORD' : 'COPY-PASTE TEKS'}) ===\n${sourceText}\n=== AKHIR TEKS SUMBER ===`;
 
       const questionSchema = {
         type: Type.ARRAY,
@@ -384,6 +565,54 @@ async function startServer() {
         },
       };
 
+      // Special single-pass extraction when teacher requests extracting all questions found in pasted text / Word file
+      if (sourceMode !== 'topic' && sourceAction === 'extract' && extractAllFromSource) {
+        const typeFilterGuide =
+          questionType === 'PG'
+            ? 'Konversi atau ekstrak soal bertipe Pilihan Ganda (type: "PG") dengan 4-5 opsi (A., B., C., D./E.) dan kunci jawaban huruf tunggal (A/B/C/D/E). Maksimal 50 soal.'
+            : questionType === 'ESAY'
+            ? 'Konversi atau ekstrak soal bertipe Esay / Uraian (type: "ESAY") dengan options [], kunci jawaban uraian ideal pada answer, dan rubric penskoran. Maksimal 20 soal.'
+            : 'Ekstrak semua soal PG (type: "PG", maks 50) dan Esay (type: "ESAY", maks 20) sesuai jenis soal yang ada pada teks sumber.';
+
+        const extractPrompt = [
+          `Susun dan ekstrak seluruh butir soal dari teks/dokumen berikut dalam Bahasa Indonesia.`,
+          `Mata Pelajaran: ${resolvedMapel}`,
+          `Sasaran Jenjang: ${levelContext}`,
+          `Tingkat Kesulitan Referensi: ${difficultyGuide}`,
+          materialContext,
+          sourceInstruction,
+          typeFilterGuide,
+          `Setiap soal wajib menyertakan cognitiveLevel (misal C2, C3, C4), topicTag (sub-topik singkat), explanation (pembahasan ringkas), dan maxScore (10 untuk PG, 20 untuk ESAY).`,
+          sourceBlock,
+        ]
+          .filter(Boolean)
+          .join('\n');
+
+        const response = await ai.models.generateContent({
+          model: 'gemini-4-hydrogen',
+          contents: extractPrompt,
+          config: {
+            systemInstruction:
+              'Anda adalah pakar evaluasi pembelajaran dan parser soal ujian Kurikulum Merdeka Indonesia. Selalu kembalikan JSON array valid sesuai skema tanpa teks tambahan di luar JSON.',
+            responseMimeType: 'application/json',
+            responseSchema: questionSchema,
+          },
+        });
+
+        const parsed = JSON.parse((response.text ?? '[]').trim());
+        let sanitized = sanitizeQuestions(Array.isArray(parsed) ? parsed : []);
+        if (questionType === 'PG') {
+          sanitized = sanitized.map((q) => ({ ...q, type: 'PG' as const })).slice(0, 50);
+        } else if (questionType === 'ESAY') {
+          sanitized = sanitized.map((q) => ({ ...q, type: 'ESAY' as const })).slice(0, 20);
+        } else {
+          const pgPart = sanitized.filter((q) => q.type === 'PG').slice(0, 50);
+          const esPart = sanitized.filter((q) => q.type === 'ESAY').slice(0, 20);
+          sanitized = [...pgPart, ...esPart];
+        }
+        return res.json({ questions: sanitized });
+      }
+
       const splitIntoBatches = (total: number, maxPerBatch: number): number[] => {
         if (total <= 0) return [];
         const numBatches = Math.ceil(total / maxPerBatch);
@@ -410,13 +639,15 @@ async function startServer() {
 
         const prompt = [
           `Susun paket soal ujian resmi dalam Bahasa Indonesia.`,
-          `Mata Pelajaran: ${mapel}`,
+          `Mata Pelajaran: ${resolvedMapel}`,
           `Sasaran Jenjang: ${levelContext}`,
           `Tingkat Kesulitan: ${difficultyGuide}`,
           materialContext,
+          sourceInstruction,
           typeInstruction,
           batchNote,
           `Setiap soal wajib menyertakan cognitiveLevel (misal C2, C3, C4), topicTag (sub-topik singkat), explanation (pembahasan pedagogis ringkas), dan maxScore (${batchType === 'ESAY' ? 20 : 10}).`,
+          sourceBlock,
         ]
           .filter(Boolean)
           .join('\n');
@@ -1621,6 +1852,10 @@ async function startServer() {
         const p = path.join(PUBLIC_DIR, assetName);
         if (fs.existsSync(p)) zip.file(`${webAssetsDir}/${assetName}`, fs.readFileSync(p));
       }
+      const teacherPortalJs = path.join(PUBLIC_DIR, 'js', 'teacher-portal.js');
+      if (fs.existsSync(teacherPortalJs)) {
+        zip.file(`${webAssetsDir}/js/teacher-portal.js`, fs.readFileSync(teacherPortalJs));
+      }
       const iconsDir = path.join(PUBLIC_DIR, 'icons');
       if (fs.existsSync(iconsDir)) {
         for (const icon of fs.readdirSync(iconsDir)) {
@@ -1649,12 +1884,28 @@ async function startServer() {
   });
 
   // Static PWA assets (.well-known, icons, screenshots, manifest.json, sw.js, cbt-exam.html, js/*)
-  app.use(express.static(PUBLIC_DIR, { index: false }));
+  app.use(
+    express.static(PUBLIC_DIR, {
+      index: false,
+      setHeaders: (res, filePath) => {
+        const lower = filePath.toLowerCase();
+        if (
+          lower.endsWith('.html') ||
+          lower.endsWith('.js') ||
+          lower.endsWith('.css') ||
+          lower.endsWith('.json')
+        ) {
+          setNoCacheHeaders(res);
+        }
+      },
+    })
+  );
 
   // Serve polished Exambro PWA at root '/' and dedicated Admin portal entry '/admin'
   app.get(['/', '/admin'], (_req, res) => {
     const exambroFile = path.join(PUBLIC_DIR, 'exambro.html');
     if (fs.existsSync(exambroFile)) {
+      setNoCacheHeaders(res);
       return res.sendFile(exambroFile);
     }
     return res.status(404).send('Exambro app not found.');
@@ -1667,11 +1918,22 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    app.use(express.static(DIST_DIR, { index: false }));
+    app.use(
+      express.static(DIST_DIR, {
+        index: false,
+        setHeaders: (res, filePath) => {
+          if (filePath.toLowerCase().endsWith('.html')) {
+            setNoCacheHeaders(res);
+          }
+        },
+      })
+    );
     app.get('/android-studio', (_req, res) => {
+      setNoCacheHeaders(res);
       res.sendFile(path.join(DIST_DIR, 'index.html'));
     });
     app.get('*', (_req, res) => {
+      setNoCacheHeaders(res);
       res.sendFile(path.join(DIST_DIR, 'index.html'));
     });
   }
