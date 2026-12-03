@@ -20,11 +20,11 @@ android {
         applicationId = "app.web.examprida.twa"
         minSdk = 24
         targetSdk = 35
-        versionCode = 202601
-        versionName = "2.6.0"
+        versionCode = 202602
+        versionName = "2.6.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "EXAM_START_URL", "\"https://appassets.androidplatform.net/assets/web/index.html\"")
+        buildConfigField("String", "EXAM_START_URL", "\"https://exam-prida.web.app\"")
         buildConfigField("String", "EXAM_REMOTE_URL", "\"https://exam-prida.web.app\"")
     }
 
