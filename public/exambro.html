@@ -1084,8 +1084,8 @@
 
 // --- A. SETUP CONFIGURATION & SUPABASE ---
 const AI_API_ENDPOINT = (window.location.protocol === "file:" || window.location.hostname === "appassets.androidplatform.net") ? "https://exam-prida.web.app/api/ai/generate-questions" : "/api/ai/generate-questions";
-const DEFAULT_SUPABASE_URL = "https://risohdxrobsbnxdfyehy.supabase.co";
-const DEFAULT_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJpc29oZHhyb2JzYm54ZGZ5ZWh5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMjk0MzksImV4cCI6MjExMTgwNTQzOX0.gK7clFQuZAMFAzMMi9d4qOQNe2QuZc7m2cBzkWckFCg";
+const DEFAULT_SUPABASE_URL = "https://mmxwxeflojxrbakwjvsm.supabase.co";
+const DEFAULT_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1teHd4ZWZsb2p4cmJha3dqdnNtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyNTg0OTQsImV4cCI6MjExMTgzNDQ5NH0.i7yhbENWU_nzWZ2hPjR614ZWa3Hz8wbzqjd1tr9SjqA";
 const SUPABASE_URL = localStorage.getItem("prida_supabase_url") || DEFAULT_SUPABASE_URL;
 const SUPABASE_ANON_KEY = localStorage.getItem("prida_supabase_anon_key") || DEFAULT_SUPABASE_ANON_KEY;
 const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
