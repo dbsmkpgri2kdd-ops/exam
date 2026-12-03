@@ -189,7 +189,7 @@
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
             </div>
             <h3 class="text-xl font-black text-slate-900 mb-2">Akses Menu Setting</h3>
-            <p class="text-slate-500 text-xs mb-6 leading-relaxed font-medium">Area konfigurasi Supabase, Unit AdMob, dan Distribusi APK siswa. Masukkan password khusus untuk membuka.</p>
+            <p class="text-slate-500 text-xs mb-6 leading-relaxed font-medium">Area konfigurasi , Unit AdMob, dan Distribusi APK siswa. Masukkan password khusus untuk membuka.</p>
             <input type="password" id="setting-password-input" onkeydown="if(event.key==='Enter') submitSettingPassword()" class="w-full bg-slate-50 p-4 rounded-2xl mb-3 text-center outline-none border-2 border-slate-200 focus:border-indigo-500 text-base font-bold transition-all" placeholder="Masukkan Password Setting">
             <p id="setting-password-error" class="text-rose-600 text-[11px] font-bold mb-5 hidden-element">Password salah. Silakan coba lagi.</p>
             <div class="flex gap-3 mt-4">
@@ -316,7 +316,7 @@
                         <span class="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></span>
                         <span class="text-[10px] font-bold text-indigo-900 uppercase tracking-tight">Cloud Connected</span>
                     </div>
-                    <p class="text-[10px] text-indigo-600 font-semibold leading-relaxed">Sistem terenkripsi via Supabase Realtime.</p>
+                    <p class="text-[10px] text-indigo-600 font-semibold leading-relaxed">Sistem terenkripsi via  Realtime.</p>
                 </div>
                 <button onclick="logout()" class="sidebar-item text-rose-500 hover:bg-rose-50 hover:text-rose-600 font-bold transition-all">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
@@ -655,12 +655,12 @@
                     <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                         <div>
                             <h2 class="text-3xl font-extrabold text-slate-900 tracking-tight">Setting Sistem &amp; Distribusi APK</h2>
-                            <p class="text-slate-500 text-xs mt-1 font-medium">Kelola koneksi Supabase, kontrol unit iklan AdMob, dan bagikan hasil APK ke siswa.</p>
+                            <p class="text-slate-500 text-xs mt-1 font-medium">Kelola koneksi , kontrol unit iklan AdMob, dan bagikan hasil APK ke siswa.</p>
                         </div>
                         <button type="button" onclick="lockAdminSettingTab()" class="bg-slate-900 text-white px-5 py-3 rounded-2xl font-bold text-xs uppercase tracking-wider hover:bg-slate-800 transition-all">Kunci Menu Setting</button>
                     </div>
 
-                    <!-- A. SETTING SUPABASE -->
+                    <!-- A. SETTING  -->
                     <div class="bg-white border border-slate-200 rounded-[2rem] p-6 md:p-8 shadow-sm">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6 pb-4 border-b border-slate-100">
                             <div>
@@ -1084,8 +1084,8 @@
 
 // --- A. SETUP CONFIGURATION & SUPABASE ---
 const AI_API_ENDPOINT = (window.location.protocol === "file:" || window.location.hostname === "appassets.androidplatform.net") ? "https://exam-prida.web.app/api/ai/generate-questions" : "/api/ai/generate-questions";
-const DEFAULT_SUPABASE_URL = "https://yeukammxkbatyldqbtzy.supabase.co";
-const DEFAULT_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlldWthbW14a2JhdHlsZHFidHp5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg5OTk0OTEsImV4cCI6MjA5NDU3NTQ5MX0.RVvEVGhknsaqpsJjqom9Kawum31MkOb22aM7CHvLLgk";
+const DEFAULT_SUPABASE_URL = "https://risohdxrobsbnxdfyehy.supabase.co";
+const DEFAULT_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJpc29oZHhyb2JzYm54ZGZ5ZWh5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMjk0MzksImV4cCI6MjExMTgwNTQzOX0.gK7clFQuZAMFAzMMi9d4qOQNe2QuZc7m2cBzkWckFCg";
 const SUPABASE_URL = localStorage.getItem("prida_supabase_url") || DEFAULT_SUPABASE_URL;
 const SUPABASE_ANON_KEY = localStorage.getItem("prida_supabase_anon_key") || DEFAULT_SUPABASE_ANON_KEY;
 const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
