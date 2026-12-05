@@ -508,7 +508,7 @@
       }
 
       try {
-        const res = await fetch(`/api/cbt/packages/${encodeURIComponent(packageId)}`, { cache: 'no-store' });
+        const res = await fetch(`${getCbtApiOrigin()}/api/cbt/packages/${encodeURIComponent(packageId)}`, { cache: 'no-store' });
         const data = await res.json();
         if (!res.ok || !data.package) {
           throw new Error(data.error || 'Paket soal tidak ditemukan.');
@@ -729,11 +729,24 @@
       } catch {}
     }
 
+    function getCbtApiOrigin() {
+      const host = String(window.location.hostname || '').toLowerCase();
+      if (
+        window.location.protocol === 'file:' ||
+        host === 'appassets.androidplatform.net' ||
+        host === 'exam-prida.web.app' ||
+        host === 'exam-prida.firebaseapp.com'
+      ) {
+        return 'https://exam-prida.ai.studio';
+      }
+      return window.location.origin;
+    }
+
     function resolveSubmissionUrl() {
       try {
-        return new URL('/api/submissions', window.location.origin).toString();
+        return new URL('/api/submissions', getCbtApiOrigin()).toString();
       } catch {
-        return '/api/submissions';
+        return 'https://exam-prida.ai.studio/api/submissions';
       }
     }
 
