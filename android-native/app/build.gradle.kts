@@ -24,8 +24,8 @@ android {
         versionName = "2.6.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "EXAM_START_URL", "\"https://exam-prida.web.app\"")
-        buildConfigField("String", "EXAM_REMOTE_URL", "\"https://exam-prida.web.app\"")
+        buildConfigField("String", "EXAM_START_URL", "\"https://exam-prida.ai.studio\"")
+        buildConfigField("String", "EXAM_REMOTE_URL", "\"https://exam-prida.ai.studio\"")
     }
 
     signingConfigs {
