@@ -23,6 +23,6 @@ Project Native Android (Kotlin) ini telah dikonfigurasi siap rilis dengan protek
    keytool -genkey -v -keystore release-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias exambro_release
    ```
 3. Salin `keystore.properties.example` menjadi `keystore.properties` lalu isi password keystore Anda.
-4. Pastikan aset web terbaru berada di `app/src/main/assets/web/` (sudah disertakan otomatis di paket ini), atau ubah `EXAM_START_URL` di `app/build.gradle.kts` jika ingin memuat langsung dari URL Firebase Hosting (`https://exam-prida.web.app`).
+4. Pastikan aset web terbaru berada di `app/src/main/assets/web/` (sudah disertakan otomatis di paket ini), atau ubah `EXAM_START_URL` di `app/build.gradle.kts` jika ingin memuat langsung dari URL server utama (`https://exam-prida.ai.studio`).
 5. Di Android Studio pilih menu **Build > Generate Signed Bundle / APK...** dan pilih **Android App Bundle (.aab)** untuk upload ke Google Play Console, atau **APK** untuk distribusi langsung.
 6. Atau cukup push isi folder `android-native/` ke repository GitHub, lalu jalankan tab **Actions > Build Native Android APK & AAB** untuk mendapatkan file APK/AAB otomatis.
