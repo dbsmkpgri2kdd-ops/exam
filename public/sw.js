@@ -1,5 +1,5 @@
-const CACHE_NAME = 'prida-exambro-2026-v5';
-const APP_SHELL = ['./'];
+const CACHE_NAME = 'prida-exambro-2026-v10';
+const APP_SHELL = ['./', './cbt-exam.html'];
 
 self.addEventListener('install', event => {
   event.waitUntil(
@@ -21,9 +21,10 @@ self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/')) return;
 
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: 'no-store' })
       .then(response => {
         if (response && response.ok) {
           const copy = response.clone();
