@@ -2,6 +2,27 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
+    <script>
+        (function () {
+            var host = String(window.location.hostname || '').toLowerCase();
+            if (host === 'exam-prida.web.app' || host === 'exam-prida.firebaseapp.com') {
+                var target = 'https://exam-prida.ai.studio' + window.location.pathname + window.location.search + window.location.hash;
+                try {
+                    if ('serviceWorker' in navigator) {
+                        navigator.serviceWorker.getRegistrations().then(function (regs) {
+                            regs.forEach(function (r) { r.unregister().catch(function () {}); });
+                        }).catch(function () {});
+                    }
+                    if ('caches' in window) {
+                        caches.keys().then(function (keys) {
+                            keys.forEach(function (k) { caches.delete(k).catch(function () {}); });
+                        }).catch(function () {});
+                    }
+                } catch (_) {}
+                window.location.replace(target);
+            }
+        })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Exambro Pro 2026 - AI Super Edition</title>
     <meta name="theme-color" content="#0f172a">
@@ -1857,7 +1878,28 @@
     <script>
 
 // --- A. SETUP CONFIGURATION & SUPABASE ---
-const AI_API_ENDPOINT = (window.location.protocol === "file:" || window.location.hostname === "appassets.androidplatform.net") ? "https://exam-prida.web.app/api/ai/generate-questions" : "/api/ai/generate-questions";
+const REMOTE_DEPLOY_ORIGIN = "https://exam-prida.ai.studio";
+function getServerOrigin() {
+    const host = String(window.location.hostname || '').toLowerCase();
+    if (window.location.protocol === "file:" || host === "appassets.androidplatform.net" || host === "exam-prida.web.app" || host === "exam-prida.firebaseapp.com") {
+        return REMOTE_DEPLOY_ORIGIN;
+    }
+    return window.location.origin;
+}
+function normalizeExamUrl(rawUrl) {
+    const str = String(rawUrl || '');
+    if (!str.includes('cbt-exam.html')) return str;
+    try {
+        const u = new URL(str, getServerOrigin());
+        if (u.hostname === 'exam-prida.web.app' || u.hostname === 'exam-prida.firebaseapp.com' || u.hostname === 'appassets.androidplatform.net') {
+            return new URL(u.pathname + u.search + u.hash, getServerOrigin()).toString();
+        }
+        return u.toString();
+    } catch {
+        return str;
+    }
+}
+const AI_API_ENDPOINT = `${getServerOrigin()}/api/ai/generate-questions`;
 const DEFAULT_SUPABASE_URL = "https://mmxwxeflojxrbakwjvsm.supabase.co";
 const DEFAULT_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1teHd4ZWZsb2p4cmJha3dqdnNtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyNTg0OTQsImV4cCI6MjExMTgzNDQ5NH0.i7yhbENWU_nzWZ2hPjR614ZWa3Hz8wbzqjd1tr9SjqA";
 const SUPABASE_URL = localStorage.getItem("prida_supabase_url") || DEFAULT_SUPABASE_URL;
@@ -2732,10 +2774,7 @@ let __cbtRunnerHtmlPrefetched = false;
 function extractCbtPackageId(url) {
     try {
         if (!String(url || '').includes('cbt-exam.html')) return '';
-        const baseOrigin = (window.location.protocol === 'file:' || window.location.hostname === 'appassets.androidplatform.net')
-            ? 'https://exam-prida.web.app'
-            : window.location.origin;
-        const u = new URL(url, baseOrigin);
+        const u = new URL(url, getServerOrigin());
         return u.searchParams.get('packageId') || '';
     } catch {
         return '';
@@ -2746,13 +2785,13 @@ function prefetchCbtExam(url) {
     if (!String(url || '').includes('cbt-exam.html')) return;
     if (!__cbtRunnerHtmlPrefetched) {
         __cbtRunnerHtmlPrefetched = true;
-        fetch('/cbt-exam.html', { credentials: 'same-origin' }).catch(() => {});
+        fetch(`${getServerOrigin()}/cbt-exam.html`, { credentials: 'same-origin' }).catch(() => {});
     }
     const pkgId = extractCbtPackageId(url);
     if (!pkgId) return;
     if (window.__cbtPackageCache[pkgId] || window.__cbtPrefetchPromises[pkgId]) return;
 
-    window.__cbtPrefetchPromises[pkgId] = fetch(`/api/cbt/packages/${encodeURIComponent(pkgId)}`, { cache: 'no-store' })
+    window.__cbtPrefetchPromises[pkgId] = fetch(`${getServerOrigin()}/api/cbt/packages/${encodeURIComponent(pkgId)}`, { cache: 'no-store' })
         .then(r => r.ok ? r.json() : null)
         .then(data => {
             if (data && data.package) {
@@ -3323,13 +3362,10 @@ const frameContainer = document.getElementById('exam-frame-container');
 frameContainer.style.opacity = '1';
 
 const isCbtExam = String(url || '').includes('cbt-exam.html');
-let resolvedExamUrl = url;
+let resolvedExamUrl = normalizeExamUrl(url);
 if (isCbtExam) {
     try {
-        const baseOrigin = (window.location.protocol === 'file:' || window.location.hostname === 'appassets.androidplatform.net')
-            ? 'https://exam-prida.web.app'
-            : window.location.origin;
-        const u = new URL(url, baseOrigin);
+        const u = new URL(resolvedExamUrl, getServerOrigin());
         if (user && user.id) u.searchParams.set('studentId', user.id);
         if (user && user.nama) u.searchParams.set('studentName', user.nama);
         if (user && user.kelas) u.searchParams.set('studentClass', user.kelas);
@@ -3358,10 +3394,7 @@ window.__cbtSubmissionCompleted = false;
 window.__cbtActiveDraft = null;
 
 window.submitCbtPayloadFromParent = async (payload) => {
-    const baseOrigin = (window.location.protocol === 'file:' || window.location.hostname === 'appassets.androidplatform.net')
-        ? 'https://exam-prida.web.app'
-        : window.location.origin;
-    const endpoint = new URL('/api/submissions', baseOrigin).toString();
+    const endpoint = new URL('/api/submissions', getServerOrigin()).toString();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10000);
     try {
@@ -5219,7 +5252,8 @@ window.onbeforeunload = function() { if (isExamActive) {
 
 // PWA: daftarkan service worker. Ini membantu install/offline app shell,
 // tetapi TIDAK memberi Android-level kiosk/lock-task.
-if ('serviceWorker' in navigator) {
+const isLegacyFirebaseHost = ['exam-prida.web.app', 'exam-prida.firebaseapp.com'].includes(String(window.location.hostname || '').toLowerCase());
+if ('serviceWorker' in navigator && !isLegacyFirebaseHost) {
     window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
             reg.update().catch(() => {});
@@ -5280,6 +5314,6 @@ function showNotify(msg, type = 'info') {
 function closeNotify() {document.getElementById('custom-alert').classList.add('hidden-element');document.body.classList.remove('modal-open'); }
 
 </script>
-<script src="/js/teacher-portal.js?v=20261205"></script>
+<script src="/js/teacher-portal.js?v=20261205b"></script>
 </body>
 </html>
