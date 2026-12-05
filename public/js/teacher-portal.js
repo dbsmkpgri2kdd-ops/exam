@@ -55,12 +55,24 @@
     }
   }
 
+  const REMOTE_API_ORIGIN = 'https://exam-prida.ai.studio';
+  function resolveApiUrl(url) {
+    if (/^https?:\/\//i.test(String(url || ''))) return url;
+    const host = String(window.location.hostname || '').toLowerCase();
+    const useRemote =
+      window.location.protocol === 'file:' ||
+      host === 'appassets.androidplatform.net' ||
+      host === 'exam-prida.web.app' ||
+      host === 'exam-prida.firebaseapp.com';
+    return useRemote ? `${REMOTE_API_ORIGIN}${url}` : url;
+  }
+
   async function apiFetch(url, options = {}, token = teacherToken) {
     const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
     if (token) {
       headers['Authorization'] = `Bearer ${token}`;
     }
-    const res = await fetch(url, Object.assign({}, options, { headers }));
+    const res = await fetch(resolveApiUrl(url), Object.assign({}, options, { headers }));
     const contentType = String(res.headers.get('content-type') || '').toLowerCase();
     if (!contentType.includes('application/json')) {
       throw new Error(
