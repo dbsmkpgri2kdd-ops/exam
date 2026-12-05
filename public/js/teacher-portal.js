@@ -61,7 +61,16 @@
       headers['Authorization'] = `Bearer ${token}`;
     }
     const res = await fetch(url, Object.assign({}, options, { headers }));
-    const data = await res.json().catch(() => ({}));
+    const contentType = String(res.headers.get('content-type') || '').toLowerCase();
+    if (!contentType.includes('application/json')) {
+      throw new Error(
+        'Server API backend tidak aktif di domain ini. Pastikan aplikasi dijalankan dengan server Node.js (npm start), bukan static hosting saja (seperti Firebase Hosting).'
+      );
+    }
+    const data = await res.json().catch(() => null);
+    if (!data || typeof data !== 'object') {
+      throw new Error(`Respons server tidak valid (${res.status})`);
+    }
     if (!res.ok) {
       throw new Error(data.error || `Permintaan gagal (${res.status})`);
     }
@@ -1906,6 +1915,9 @@
   };
 
   async function refreshSuperAdminAuthUI() {
+    const box = document.getElementById('superadmin-login-box');
+    const existingErr = document.getElementById('superadmin-backend-warning');
+    if (existingErr) existingErr.remove();
     try {
       const status = await apiFetch('/api/superadmin/auth-status', {}, null);
       const claimForm = document.getElementById('superadmin-claim-form');
@@ -1919,6 +1931,13 @@
       }
     } catch (err) {
       console.warn('Superadmin status error:', err);
+      if (box) {
+        const warn = document.createElement('div');
+        warn.id = 'superadmin-backend-warning';
+        warn.className = 'bg-rose-50 border border-rose-200 rounded-xl p-3 text-[11px] text-rose-800 font-medium';
+        warn.textContent = err?.message || 'Tidak dapat terhubung ke server backend API.';
+        box.prepend(warn);
+      }
     }
   }
 
