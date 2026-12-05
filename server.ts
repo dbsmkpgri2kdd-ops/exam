@@ -326,6 +326,30 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: '15mb' }));
 
+  const ALLOWED_ORIGINS = new Set([
+    'https://exam-prida.ai.studio',
+    'https://exam-prida.web.app',
+    'https://exam-prida.firebaseapp.com',
+    'https://appassets.androidplatform.net',
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+  ]);
+
+  app.use('/api', (req, res, next) => {
+    const origin = String(req.headers.origin || '').trim();
+    if (origin && ALLOWED_ORIGINS.has(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+    }
+    if (req.method === 'OPTIONS') {
+      return res.sendStatus(204);
+    }
+    return next();
+  });
+
   // Hydrate store from Supabase + local cache on startup
   await initStore();
 
