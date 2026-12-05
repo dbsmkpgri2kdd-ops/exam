@@ -1946,10 +1946,26 @@ async function upsertSettingsItem(settingId, data) {
 }
 
 async function cleanupLiveRows(createdBefore) {
-    let res = await db.from('live').delete().lt('last', createdBefore);
-    if (res.error && res.error.code === '42703') res = await db.from('live').delete().lt('updated_at', createdBefore);
-    if (res.error && res.error.code === '42703') res = await db.from('live').delete().lt('created_at', createdBefore);
-    if (res.error) throw res.error; return res;
+    const numericCutoff = typeof createdBefore === 'number'
+        ? createdBefore
+        : Date.parse(String(createdBefore));
+    const isoCutoff = Number.isFinite(numericCutoff)
+        ? new Date(numericCutoff).toISOString()
+        : new Date(Date.now() - (5 * 60 * 1000)).toISOString();
+
+    const tryDeleteByCol = async (col) => {
+        let res = await db.from('live').delete().lt(col, isoCutoff);
+        if (res.error && (res.error.code === '22P02' || res.error.code === '22008') && Number.isFinite(numericCutoff)) {
+            res = await db.from('live').delete().lt(col, numericCutoff);
+        }
+        return res;
+    };
+
+    let res = await tryDeleteByCol('last');
+    if (res.error && res.error.code === '42703') res = await tryDeleteByCol('updated_at');
+    if (res.error && res.error.code === '42703') res = await tryDeleteByCol('created_at');
+    if (res.error) throw res.error;
+    return res;
 }
 
 function createCollectionWrapper(db) {
@@ -4738,7 +4754,7 @@ async function clearMonitorData() {
     } catch (e) { console.error("Gagal membersihkan feed:", e); showNotify("Gagal membersihkan data: " + e.message, "error"); }
 }
 
-function startCleanupService() { setInterval(async () => { try { const fiveMinutesAgo = Date.now() - (5 * 60 * 1000); await cleanupLiveRows(fiveMinutesAgo); } catch (e) { console.error("Cleanup error:", e); } }, 60000); }
+function startCleanupService() { setInterval(async () => { try { const fiveMinutesAgo = new Date(Date.now() - (5 * 60 * 1000)).toISOString(); await cleanupLiveRows(fiveMinutesAgo); } catch (e) { console.error("Cleanup error:", e); } }, 60000); }
 
 // --- OPTIMASI RAM ADMIN (WAJIB UNTUK 300 SISWA) ---
 // Fungsi untuk menghapus kartu siswa yang sudah tidak aktif dari layar admin
