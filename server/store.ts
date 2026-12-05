@@ -235,72 +235,131 @@ async function pushRemoteStore(snapshotJson: string, updatedAt: number): Promise
   const { url, key } = getSupabaseConfig();
   if (!url || !key) return;
   try {
-    if (remoteRowExists === null) {
-      const checkRes = await fetch(
-        `${url}/rest/v1/settings?id=eq.${encodeURIComponent(REMOTE_STORE_ID)}&select=id`,
-        {
-          headers: { apikey: key, Authorization: `Bearer ${key}` },
-          signal: AbortSignal.timeout(6000),
-        }
-      );
-      if (checkRes.ok) {
-        const rows = (await checkRes.json()) as Array<{ id?: string }>;
-        remoteRowExists = Array.isArray(rows) && rows.length > 0;
-      }
-    }
-
-    if (remoteRowExists) {
-      const patchRes = await fetch(
-        `${url}/rest/v1/settings?id=eq.${encodeURIComponent(REMOTE_STORE_ID)}`,
-        {
-          method: 'PATCH',
-          headers: {
-            apikey: key,
-            Authorization: `Bearer ${key}`,
-            'Content-Type': 'application/json',
-            Prefer: 'return=minimal',
-          },
-          body: JSON.stringify({ notes: snapshotJson, updatedAt }),
-          signal: AbortSignal.timeout(8000),
-        }
-      );
-      if (!patchRes.ok) {
-        console.warn('Supabase store PATCH warning:', patchRes.status);
-      }
-    } else {
-      const postRes = await fetch(`${url}/rest/v1/settings`, {
-        method: 'POST',
+    const patchRes = await fetch(
+      `${url}/rest/v1/settings?id=eq.${encodeURIComponent(REMOTE_STORE_ID)}`,
+      {
+        method: 'PATCH',
         headers: {
           apikey: key,
           Authorization: `Bearer ${key}`,
           'Content-Type': 'application/json',
-          Prefer: 'return=minimal',
+          Prefer: 'return=representation',
         },
-        body: JSON.stringify({ id: REMOTE_STORE_ID, notes: snapshotJson, updatedAt }),
+        body: JSON.stringify({ notes: snapshotJson, updatedAt }),
         signal: AbortSignal.timeout(8000),
-      });
-      if (postRes.ok) {
-        remoteRowExists = true;
-      } else {
-        console.warn('Supabase store POST warning:', postRes.status);
       }
+    );
+    if (patchRes.ok) {
+      const updatedRows = (await patchRes.json()) as Array<{ id?: string }>;
+      if (Array.isArray(updatedRows) && updatedRows.length > 0) {
+        remoteRowExists = true;
+        return;
+      }
+    }
+
+    const postRes = await fetch(`${url}/rest/v1/settings`, {
+      method: 'POST',
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=representation',
+      },
+      body: JSON.stringify({ id: REMOTE_STORE_ID, notes: snapshotJson, updatedAt }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (postRes.ok) {
+      remoteRowExists = true;
+    } else {
+      const errText = await postRes.text().catch(() => '');
+      console.warn('Supabase store POST warning:', postRes.status, errText);
     }
   } catch (err) {
     console.warn('Remote Supabase store sync warning:', err);
   }
 }
 
-function scheduleRemoteSync(store: StoreData): void {
+function enqueueRemoteSync(store: StoreData): Promise<void> {
   const snapshotJson = JSON.stringify(store);
   const updatedAt = store.storeUpdatedAt || Date.now();
-  remoteSyncChain = remoteSyncChain
+  const next = remoteSyncChain
     .then(() => pushRemoteStore(snapshotJson, updatedAt))
     .catch((err) => console.warn('Remote sync chain error:', err));
+  remoteSyncChain = next;
+  return next;
+}
+
+let lastRemoteFetchAt = 0;
+
+function mergeNamedRecords<T extends { id: string; updatedAt?: number; createdAt?: number }>(
+  base: T[],
+  incoming: T[],
+  preferIncoming: boolean
+): T[] {
+  const map = new Map<string, T>();
+  for (const item of base) {
+    if (item && item.id) map.set(item.id, item);
+  }
+  for (const item of incoming) {
+    if (!item || !item.id) continue;
+    const prev = map.get(item.id);
+    if (!prev) {
+      map.set(item.id, item);
+      continue;
+    }
+    const prevTs = prev.updatedAt || prev.createdAt || 0;
+    const nextTs = item.updatedAt || item.createdAt || 0;
+    if (nextTs > prevTs || (nextTs === prevTs && preferIncoming)) {
+      map.set(item.id, item);
+    }
+  }
+  return Array.from(map.values());
+}
+
+function mergeStores(local: StoreData, remote: StoreData, preferRemote: boolean): StoreData {
+  const superAdmin =
+    local.superAdmin && remote.superAdmin
+      ? (remote.superAdmin.updatedAt || 0) >= (local.superAdmin.updatedAt || 0)
+        ? remote.superAdmin
+        : local.superAdmin
+      : remote.superAdmin || local.superAdmin;
+
+  const submissionsMap = new Map<string, StudentSubmission>();
+  for (const s of local.submissions) {
+    if (s && s.id) submissionsMap.set(s.id, s);
+  }
+  for (const s of remote.submissions) {
+    if (!s || !s.id) continue;
+    const prev = submissionsMap.get(s.id);
+    if (!prev) {
+      submissionsMap.set(s.id, s);
+    } else {
+      const prevTs = prev.gradedAt || prev.submittedAt || 0;
+      const nextTs = s.gradedAt || s.submittedAt || 0;
+      if (nextTs > prevTs || (nextTs === prevTs && preferRemote)) {
+        submissionsMap.set(s.id, s);
+      }
+    }
+  }
+
+  return {
+    teachers: mergeNamedRecords(local.teachers, remote.teachers, preferRemote),
+    admins: mergeNamedRecords(local.admins, remote.admins, preferRemote),
+    superAdmin,
+    packages: mergeNamedRecords(local.packages, remote.packages, preferRemote),
+    submissions: Array.from(submissionsMap.values()),
+    adminPasswordHash: preferRemote
+      ? remote.adminPasswordHash || local.adminPasswordHash
+      : local.adminPasswordHash || remote.adminPasswordHash,
+    tokenSecret: remote.tokenSecret || local.tokenSecret,
+    storeUpdatedAt: Math.max(local.storeUpdatedAt || 0, remote.storeUpdatedAt || 0),
+  };
 }
 
 export async function initStore(): Promise<StoreData> {
   const local = readLocalStore();
   const remote = await fetchRemoteStore();
+  lastRemoteFetchAt = Date.now();
 
   let chosen: StoreData;
   let shouldSyncRemote = false;
@@ -313,17 +372,9 @@ export async function initStore(): Promise<StoreData> {
   } else if (remote && local) {
     const localTs = local.storeUpdatedAt || 0;
     const remoteTs = remote.updatedAt || remote.store.storeUpdatedAt || 0;
-    if (!hasMeaningfulData(local) && hasMeaningfulData(remote.store)) {
-      chosen = remote.store;
-    } else if (hasMeaningfulData(local) && !hasMeaningfulData(remote.store)) {
-      chosen = local;
-      shouldSyncRemote = true;
-    } else if (remoteTs >= localTs) {
-      chosen = remote.store;
-    } else {
-      chosen = local;
-      shouldSyncRemote = true;
-    }
+    const preferRemote = remoteTs >= localTs;
+    chosen = mergeStores(local, remote.store, preferRemote);
+    shouldSyncRemote = hasMeaningfulData(chosen) && localTs > remoteTs;
   } else {
     chosen = createEmptyStore();
   }
@@ -335,8 +386,35 @@ export async function initStore(): Promise<StoreData> {
   memoryStore = chosen;
   persistLocalStore(chosen);
   if (shouldSyncRemote) {
-    scheduleRemoteSync(chosen);
+    await enqueueRemoteSync(chosen);
   }
+  return memoryStore;
+}
+
+export async function refreshStoreFromRemote(force = false): Promise<StoreData> {
+  const current = ensureStoreLoaded();
+  const now = Date.now();
+  if (!force && now - lastRemoteFetchAt < 2500) {
+    return current;
+  }
+  lastRemoteFetchAt = now;
+  const remote = await fetchRemoteStore();
+  if (!remote) return current;
+
+  const remoteTs = remote.updatedAt || remote.store.storeUpdatedAt || 0;
+  const localTs = current.storeUpdatedAt || 0;
+  if (remoteTs <= localTs && hasMeaningfulData(current)) {
+    return current;
+  }
+
+  const merged = remoteTs > localTs && !hasMeaningfulData(current)
+    ? remote.store
+    : mergeStores(current, remote.store, remoteTs >= localTs);
+  if (!merged.tokenSecret) {
+    merged.tokenSecret = current.tokenSecret || process.env.SESSION_SECRET?.trim() || fallbackTokenSecret;
+  }
+  memoryStore = merged;
+  persistLocalStore(merged);
   return memoryStore;
 }
 
@@ -397,7 +475,17 @@ export function saveStore(): void {
     store.tokenSecret = process.env.SESSION_SECRET?.trim() || fallbackTokenSecret;
   }
   persistLocalStore(store);
-  scheduleRemoteSync(store);
+  void enqueueRemoteSync(store);
+}
+
+export async function saveStoreAsync(): Promise<void> {
+  const store = ensureStoreLoaded();
+  store.storeUpdatedAt = Date.now();
+  if (!store.tokenSecret) {
+    store.tokenSecret = process.env.SESSION_SECRET?.trim() || fallbackTokenSecret;
+  }
+  persistLocalStore(store);
+  await enqueueRemoteSync(store);
 }
 
 export function isValidBelajarIdEmail(email: string): boolean {
