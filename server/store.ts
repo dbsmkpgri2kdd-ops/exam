@@ -113,51 +113,80 @@ export interface StoreData {
   packages: QuestionPackage[];
   submissions: StudentSubmission[];
   adminPasswordHash?: string;
+  tokenSecret?: string;
+  storeUpdatedAt?: number;
 }
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const STORE_PATH = path.join(DATA_DIR, 'exambro-store.json');
 
-const RUNTIME_TOKEN_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+const DEFAULT_SUPABASE_URL = 'https://mmxwxeflojxrbakwjvsm.supabase.co';
+const DEFAULT_SUPABASE_ANON_KEY =
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1teHd4ZWZsb2p4cmJha3dqdnNtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyNTg0OTQsImV4cCI6MjExMTgzNDQ5NH0.i7yhbENWU_nzWZ2hPjR614ZWa3Hz8wbzqjd1tr9SjqA';
+const REMOTE_STORE_ID = 'portal_store_v1';
 
-const DEFAULT_STORE: StoreData = {
-  teachers: [],
-  admins: [],
-  packages: [],
-  submissions: [],
-};
-
-let memoryStore: StoreData | null = null;
-
-function ensureStoreLoaded(): StoreData {
-  if (memoryStore) return memoryStore;
-  try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
-    if (fs.existsSync(STORE_PATH)) {
-      const raw = fs.readFileSync(STORE_PATH, 'utf-8');
-      const parsed = JSON.parse(raw) as Partial<StoreData>;
-      memoryStore = {
-        teachers: Array.isArray(parsed.teachers) ? parsed.teachers : [],
-        admins: Array.isArray(parsed.admins) ? parsed.admins : [],
-        superAdmin: parsed.superAdmin && typeof parsed.superAdmin.passwordHash === 'string' ? parsed.superAdmin : undefined,
-        packages: Array.isArray(parsed.packages) ? parsed.packages : [],
-        submissions: Array.isArray(parsed.submissions) ? parsed.submissions : [],
-        adminPasswordHash: typeof parsed.adminPasswordHash === 'string' ? parsed.adminPasswordHash : undefined,
-      };
-    } else {
-      memoryStore = { ...DEFAULT_STORE, teachers: [], admins: [], packages: [], submissions: [] };
-      persistStore(memoryStore);
-    }
-  } catch (err) {
-    console.warn('Store load warning, initializing fresh store:', err);
-    memoryStore = { ...DEFAULT_STORE, teachers: [], admins: [], packages: [], submissions: [] };
-  }
-  return memoryStore;
+function getSupabaseConfig(): { url: string; key: string } {
+  const url = (process.env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/+$/, '');
+  const key = (process.env.SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY).trim();
+  return { url, key };
 }
 
-function persistStore(store: StoreData): void {
+function createEmptyStore(): StoreData {
+  return {
+    teachers: [],
+    admins: [],
+    packages: [],
+    submissions: [],
+    storeUpdatedAt: 0,
+  };
+}
+
+function normalizeStore(raw: Partial<StoreData> | null | undefined): StoreData {
+  if (!raw || typeof raw !== 'object') return createEmptyStore();
+  return {
+    teachers: Array.isArray(raw.teachers) ? raw.teachers : [],
+    admins: Array.isArray(raw.admins) ? raw.admins : [],
+    superAdmin:
+      raw.superAdmin && typeof raw.superAdmin.passwordHash === 'string'
+        ? raw.superAdmin
+        : undefined,
+    packages: Array.isArray(raw.packages) ? raw.packages : [],
+    submissions: Array.isArray(raw.submissions) ? raw.submissions : [],
+    adminPasswordHash:
+      typeof raw.adminPasswordHash === 'string' ? raw.adminPasswordHash : undefined,
+    tokenSecret: typeof raw.tokenSecret === 'string' && raw.tokenSecret ? raw.tokenSecret : undefined,
+    storeUpdatedAt: typeof raw.storeUpdatedAt === 'number' ? raw.storeUpdatedAt : 0,
+  };
+}
+
+function hasMeaningfulData(store: StoreData): boolean {
+  return (
+    store.teachers.length > 0 ||
+    store.admins.length > 0 ||
+    Boolean(store.superAdmin) ||
+    store.packages.length > 0 ||
+    store.submissions.length > 0 ||
+    Boolean(store.adminPasswordHash)
+  );
+}
+
+let memoryStore: StoreData | null = null;
+let fallbackTokenSecret = crypto.randomBytes(32).toString('hex');
+let remoteSyncChain: Promise<void> = Promise.resolve();
+let remoteRowExists: boolean | null = null;
+
+function readLocalStore(): StoreData | null {
+  try {
+    if (!fs.existsSync(STORE_PATH)) return null;
+    const raw = fs.readFileSync(STORE_PATH, 'utf-8');
+    return normalizeStore(JSON.parse(raw) as Partial<StoreData>);
+  } catch (err) {
+    console.warn('Local store read warning:', err);
+    return null;
+  }
+}
+
+function persistLocalStore(store: StoreData): void {
   try {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -166,8 +195,195 @@ function persistStore(store: StoreData): void {
     fs.writeFileSync(tmpPath, JSON.stringify(store, null, 2), 'utf-8');
     fs.renameSync(tmpPath, STORE_PATH);
   } catch (err) {
-    console.error('Failed to persist store:', err);
+    console.error('Failed to persist local store:', err);
   }
+}
+
+async function fetchRemoteStore(): Promise<{ store: StoreData; updatedAt: number } | null> {
+  const { url, key } = getSupabaseConfig();
+  if (!url || !key) return null;
+  try {
+    const res = await fetch(
+      `${url}/rest/v1/settings?id=eq.${encodeURIComponent(REMOTE_STORE_ID)}&select=id,notes,updatedAt`,
+      {
+        headers: {
+          apikey: key,
+          Authorization: `Bearer ${key}`,
+        },
+        signal: AbortSignal.timeout(6000),
+      }
+    );
+    if (!res.ok) return null;
+    const rows = (await res.json()) as Array<{ id?: string; notes?: string | null; updatedAt?: number | null }>;
+    if (!Array.isArray(rows) || rows.length === 0) {
+      remoteRowExists = false;
+      return null;
+    }
+    remoteRowExists = true;
+    const row = rows[0];
+    if (!row?.notes) return null;
+    const parsed = normalizeStore(JSON.parse(row.notes) as Partial<StoreData>);
+    const ts = Number(row.updatedAt) || parsed.storeUpdatedAt || 0;
+    return { store: parsed, updatedAt: ts };
+  } catch (err) {
+    console.warn('Remote Supabase store load warning:', err);
+    return null;
+  }
+}
+
+async function pushRemoteStore(snapshotJson: string, updatedAt: number): Promise<void> {
+  const { url, key } = getSupabaseConfig();
+  if (!url || !key) return;
+  try {
+    if (remoteRowExists === null) {
+      const checkRes = await fetch(
+        `${url}/rest/v1/settings?id=eq.${encodeURIComponent(REMOTE_STORE_ID)}&select=id`,
+        {
+          headers: { apikey: key, Authorization: `Bearer ${key}` },
+          signal: AbortSignal.timeout(6000),
+        }
+      );
+      if (checkRes.ok) {
+        const rows = (await checkRes.json()) as Array<{ id?: string }>;
+        remoteRowExists = Array.isArray(rows) && rows.length > 0;
+      }
+    }
+
+    if (remoteRowExists) {
+      const patchRes = await fetch(
+        `${url}/rest/v1/settings?id=eq.${encodeURIComponent(REMOTE_STORE_ID)}`,
+        {
+          method: 'PATCH',
+          headers: {
+            apikey: key,
+            Authorization: `Bearer ${key}`,
+            'Content-Type': 'application/json',
+            Prefer: 'return=minimal',
+          },
+          body: JSON.stringify({ notes: snapshotJson, updatedAt }),
+          signal: AbortSignal.timeout(8000),
+        }
+      );
+      if (!patchRes.ok) {
+        console.warn('Supabase store PATCH warning:', patchRes.status);
+      }
+    } else {
+      const postRes = await fetch(`${url}/rest/v1/settings`, {
+        method: 'POST',
+        headers: {
+          apikey: key,
+          Authorization: `Bearer ${key}`,
+          'Content-Type': 'application/json',
+          Prefer: 'return=minimal',
+        },
+        body: JSON.stringify({ id: REMOTE_STORE_ID, notes: snapshotJson, updatedAt }),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (postRes.ok) {
+        remoteRowExists = true;
+      } else {
+        console.warn('Supabase store POST warning:', postRes.status);
+      }
+    }
+  } catch (err) {
+    console.warn('Remote Supabase store sync warning:', err);
+  }
+}
+
+function scheduleRemoteSync(store: StoreData): void {
+  const snapshotJson = JSON.stringify(store);
+  const updatedAt = store.storeUpdatedAt || Date.now();
+  remoteSyncChain = remoteSyncChain
+    .then(() => pushRemoteStore(snapshotJson, updatedAt))
+    .catch((err) => console.warn('Remote sync chain error:', err));
+}
+
+export async function initStore(): Promise<StoreData> {
+  const local = readLocalStore();
+  const remote = await fetchRemoteStore();
+
+  let chosen: StoreData;
+  let shouldSyncRemote = false;
+
+  if (remote && !local) {
+    chosen = remote.store;
+  } else if (!remote && local) {
+    chosen = local;
+    shouldSyncRemote = hasMeaningfulData(local);
+  } else if (remote && local) {
+    const localTs = local.storeUpdatedAt || 0;
+    const remoteTs = remote.updatedAt || remote.store.storeUpdatedAt || 0;
+    if (!hasMeaningfulData(local) && hasMeaningfulData(remote.store)) {
+      chosen = remote.store;
+    } else if (hasMeaningfulData(local) && !hasMeaningfulData(remote.store)) {
+      chosen = local;
+      shouldSyncRemote = true;
+    } else if (remoteTs >= localTs) {
+      chosen = remote.store;
+    } else {
+      chosen = local;
+      shouldSyncRemote = true;
+    }
+  } else {
+    chosen = createEmptyStore();
+  }
+
+  if (!chosen.tokenSecret) {
+    chosen.tokenSecret = process.env.SESSION_SECRET?.trim() || fallbackTokenSecret;
+  }
+
+  memoryStore = chosen;
+  persistLocalStore(chosen);
+  if (shouldSyncRemote) {
+    scheduleRemoteSync(chosen);
+  }
+  return memoryStore;
+}
+
+export async function checkSupabaseHealth(): Promise<{ connected: boolean; status?: number; error?: string }> {
+  const { url, key } = getSupabaseConfig();
+  if (!url || !key) return { connected: false, error: 'Konfigurasi Supabase belum tersedia.' };
+  try {
+    const res = await fetch(`${url}/rest/v1/settings?select=id&limit=1`, {
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+      },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) {
+      return { connected: false, status: res.status, error: `HTTP ${res.status}` };
+    }
+    return { connected: true, status: res.status };
+  } catch (err) {
+    return {
+      connected: false,
+      error: err instanceof Error ? err.message : 'Gagal terhubung ke Supabase',
+    };
+  }
+}
+
+function ensureStoreLoaded(): StoreData {
+  if (memoryStore) return memoryStore;
+  const local = readLocalStore();
+  memoryStore = local || createEmptyStore();
+  if (!memoryStore.tokenSecret) {
+    memoryStore.tokenSecret = process.env.SESSION_SECRET?.trim() || fallbackTokenSecret;
+  }
+  if (!local) {
+    persistLocalStore(memoryStore);
+  }
+  return memoryStore;
+}
+
+function getTokenSecret(): string {
+  const envSecret = process.env.SESSION_SECRET?.trim();
+  if (envSecret) return envSecret;
+  const store = ensureStoreLoaded();
+  if (!store.tokenSecret) {
+    store.tokenSecret = fallbackTokenSecret;
+  }
+  return store.tokenSecret;
 }
 
 export function getStore(): StoreData {
@@ -175,9 +391,13 @@ export function getStore(): StoreData {
 }
 
 export function saveStore(): void {
-  if (memoryStore) {
-    persistStore(memoryStore);
+  const store = ensureStoreLoaded();
+  store.storeUpdatedAt = Date.now();
+  if (!store.tokenSecret) {
+    store.tokenSecret = process.env.SESSION_SECRET?.trim() || fallbackTokenSecret;
   }
+  persistLocalStore(store);
+  scheduleRemoteSync(store);
 }
 
 export function isValidBelajarIdEmail(email: string): boolean {
@@ -218,7 +438,7 @@ export function signAuthToken(payload: Omit<AuthTokenPayload, 'exp'>, ttlMs = 10
   };
   const data = Buffer.from(JSON.stringify(fullPayload)).toString('base64url');
   const sig = crypto
-    .createHmac('sha256', RUNTIME_TOKEN_SECRET)
+    .createHmac('sha256', getTokenSecret())
     .update(data)
     .digest('base64url');
   return `${data}.${sig}`;
@@ -229,7 +449,7 @@ export function verifyAuthToken(token: string): AuthTokenPayload | null {
     const [data, sig] = token.split('.');
     if (!data || !sig) return null;
     const expectedSig = crypto
-      .createHmac('sha256', RUNTIME_TOKEN_SECRET)
+      .createHmac('sha256', getTokenSecret())
       .update(data)
       .digest('base64url');
     const a = Buffer.from(sig);
