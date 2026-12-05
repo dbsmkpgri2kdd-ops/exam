@@ -19,6 +19,8 @@ import {
   StudentSubmission,
   getStore,
   hashPassword,
+  initStore,
+  checkSupabaseHealth,
   isValidBelajarIdEmail,
   recalculateSubmissionScores,
   saveStore,
@@ -35,14 +37,16 @@ const __dirname = path.dirname(__filename);
 const PORT = 3000;
 const isProd = process.env.NODE_ENV === 'production';
 
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  httpOptions: {
-    headers: {
-      'User-Agent': 'aistudio-build',
+function getGeminiClient(): GoogleGenAI {
+  return new GoogleGenAI({
+    apiKey: process.env.GEMINI_API_KEY,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
     },
-  },
-});
+  });
+}
 
 const ANDROID_DIR = path.resolve(__dirname, 'android-native');
 const PUBLIC_DIR = path.resolve(__dirname, 'public');
@@ -240,8 +244,29 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: '15mb' }));
 
-  // Ensure store is initialized on startup
-  getStore();
+  // Hydrate store from Supabase + local cache on startup
+  await initStore();
+
+  app.get('/api/health', async (_req, res) => {
+    const store = getStore();
+    const supabase = await checkSupabaseHealth();
+    return res.status(supabase.connected ? 200 : 503).json({
+      ok: supabase.connected,
+      database: {
+        supabaseConnected: supabase.connected,
+        supabaseStatus: supabase.status,
+        supabaseError: supabase.error,
+        portalStore: {
+          teachers: store.teachers.length,
+          admins: store.admins.length,
+          superAdminConfigured: Boolean(store.superAdmin || process.env.SUPER_ADMIN_PASSWORD?.trim()),
+          packages: store.packages.length,
+          submissions: store.submissions.length,
+        },
+      },
+      aiConfigured: Boolean(process.env.GEMINI_API_KEY),
+    });
+  });
 
   // =========================================================================
   // 1. TEACHER AUTHENTICATION (belajar.id)
@@ -588,7 +613,7 @@ async function startServer() {
           .filter(Boolean)
           .join('\n');
 
-        const response = await ai.models.generateContent({
+        const response = await getGeminiClient().models.generateContent({
           model: 'gemini-4-hydrogen',
           contents: extractPrompt,
           config: {
@@ -652,7 +677,7 @@ async function startServer() {
           .filter(Boolean)
           .join('\n');
 
-        const response = await ai.models.generateContent({
+        const response = await getGeminiClient().models.generateContent({
           model: 'gemini-4-hydrogen',
           contents: prompt,
           config: {
@@ -722,7 +747,7 @@ async function startServer() {
         `Berikan suggestedScore berupa angka antara 0 sampai ${maxScore} dan feedback membangun dalam Bahasa Indonesia (2-3 kalimat) yang langsung menyapa siswa.`,
       ].join('\n');
 
-      const response = await ai.models.generateContent({
+      const response = await getGeminiClient().models.generateContent({
         model: 'gemini-4-hydrogen',
         contents: prompt,
         config: {
