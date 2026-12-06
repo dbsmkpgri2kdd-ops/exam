@@ -21,9 +21,22 @@ export interface SchoolProfile {
   logoUrl?: string;
   supabaseUrl: string;
   supabaseAnonKey: string;
+  highCapacityMode?: boolean;
+  targetClasses?: string[];
   active: boolean;
   createdAt: number;
   updatedAt: number;
+}
+
+export interface DirectShareConfig {
+  targetClasses: string[];
+  date: string;
+  duration: number;
+  token: string;
+  pin: string;
+  camera: boolean;
+  active: boolean;
+  sharedAt: number;
 }
 
 export interface QuestionItem {
@@ -54,6 +67,8 @@ export interface QuestionPackage {
   questionMode: PackageQuestionMode;
   kkm: number;
   status: 'draft' | 'published';
+  publishScope?: 'admin_scheduled' | 'daily_direct';
+  directShare?: DirectShareConfig;
   questions: QuestionItem[];
   adoptedCount: number;
   adoptedExamIds: string[];
@@ -88,6 +103,8 @@ export interface AdminManagerAccount {
   schoolId?: string;
   schoolName?: string;
   schoolSlug?: string;
+  createdByRole?: 'superadmin' | 'admin';
+  createdByAdminId?: string;
   passwordHash: string;
   active: boolean;
   createdAt: number;
@@ -591,6 +608,7 @@ export interface AuthTokenPayload {
   username?: string;
   name: string;
   schoolId?: string;
+  canAccessSettings?: boolean;
   exp: number;
 }
 
