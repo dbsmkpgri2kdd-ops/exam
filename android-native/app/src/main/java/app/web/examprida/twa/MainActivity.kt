@@ -9,6 +9,8 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
@@ -45,6 +47,16 @@ class MainActivity : AppCompatActivity() {
 
     @Volatile
     private var isExamLocked = false
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    @Volatile
+    private var awaitingPinResult = false
+
+    @Volatile
+    private var pinDialogLostFocus = false
+
+    private var pinTimeoutRunnable: Runnable? = null
 
     private val cameraPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -225,8 +237,68 @@ class MainActivity : AppCompatActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus && isExamLocked) {
+        if (!hasFocus && awaitingPinResult) {
+            pinDialogLostFocus = true
+            return
+        }
+        if (hasFocus && awaitingPinResult) {
+            mainHandler.postDelayed({
+                if (awaitingPinResult) {
+                    finishPendingPinCheck(isCurrentlyScreenPinned())
+                }
+            }, 250L)
+            return
+        }
+        if (hasFocus && isExamLocked && !awaitingPinResult) {
             applyImmersiveMode(true)
+            if (!isCurrentlyScreenPinned()) {
+                evaluateWebCallback("window.onAndroidPinStateChanged && window.onAndroidPinStateChanged(false);")
+            }
+        }
+    }
+
+    private fun isCurrentlyScreenPinned(): Boolean {
+        return try {
+            val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            am.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun finishPendingPinCheck(pinned: Boolean) {
+        runOnUiThread {
+            pinTimeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+            pinTimeoutRunnable = null
+            awaitingPinResult = false
+            pinDialogLostFocus = false
+            if (!pinned) {
+                setNativeExamLock(false)
+            }
+            evaluateWebCallback("window.onAndroidPinDialogResult && window.onAndroidPinDialogResult($pinned);")
+        }
+    }
+
+    private fun requestScreenPinningFromWeb() {
+        runOnUiThread {
+            if (isCurrentlyScreenPinned()) {
+                awaitingPinResult = false
+                pinDialogLostFocus = false
+                setNativeExamLock(true)
+                evaluateWebCallback("window.onAndroidPinDialogResult && window.onAndroidPinDialogResult(true);")
+                return@runOnUiThread
+            }
+            awaitingPinResult = true
+            pinDialogLostFocus = false
+            pinTimeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+            setNativeExamLock(true)
+            val fallback = Runnable {
+                if (awaitingPinResult && !pinDialogLostFocus) {
+                    finishPendingPinCheck(isCurrentlyScreenPinned())
+                }
+            }
+            pinTimeoutRunnable = fallback
+            mainHandler.postDelayed(fallback, 1800L)
         }
     }
 
@@ -292,6 +364,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        pinTimeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+        pinTimeoutRunnable = null
         adMobManager.destroy()
         webView.destroy()
         super.onDestroy()
@@ -308,6 +382,14 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun setExamLock(lock: Boolean) {
             setNativeExamLock(lock)
+        }
+
+        @JavascriptInterface
+        fun isScreenPinned(): Boolean = isCurrentlyScreenPinned()
+
+        @JavascriptInterface
+        fun requestScreenPinning() {
+            requestScreenPinningFromWeb()
         }
 
         @JavascriptInterface
