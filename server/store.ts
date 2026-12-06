@@ -5,6 +5,26 @@ import path from 'path';
 export type QuestionType = 'PG' | 'ESAY';
 export type PackageQuestionMode = 'PG' | 'ESAY' | 'PG+ESAY';
 export type DifficultyLevel = 'Mudah' | 'Sedang' | 'Sulit' | 'Campuran';
+export type TeacherApprovalStatus = 'approved' | 'pending' | 'rejected';
+
+export interface SchoolProfile {
+  id: string;
+  slug: string;
+  name: string;
+  npsn?: string;
+  level?: string;
+  address?: string;
+  city?: string;
+  phone?: string;
+  email?: string;
+  principalName?: string;
+  logoUrl?: string;
+  supabaseUrl: string;
+  supabaseAnonKey: string;
+  active: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
 
 export interface QuestionItem {
   id: string;
@@ -21,6 +41,8 @@ export interface QuestionItem {
 
 export interface QuestionPackage {
   id: string;
+  schoolId?: string;
+  schoolName?: string;
   teacherId: string;
   teacherName: string;
   teacherEmail: string;
@@ -46,9 +68,16 @@ export interface TeacherAccount {
   email: string;
   nip?: string;
   subject: string;
+  schoolId?: string;
   school?: string;
+  approvalStatus?: TeacherApprovalStatus;
+  approvedBy?: string;
+  approvedAt?: number;
+  rejectionReason?: string;
+  active?: boolean;
   passwordHash: string;
   createdAt: number;
+  updatedAt?: number;
 }
 
 export interface AdminManagerAccount {
@@ -56,6 +85,9 @@ export interface AdminManagerAccount {
   name: string;
   email: string;
   username?: string;
+  schoolId?: string;
+  schoolName?: string;
+  schoolSlug?: string;
   passwordHash: string;
   active: boolean;
   createdAt: number;
@@ -83,6 +115,8 @@ export interface AnswerGrade {
 
 export interface StudentSubmission {
   id: string;
+  schoolId?: string;
+  schoolName?: string;
   packageId: string;
   packageTitle: string;
   mapel: string;
@@ -107,6 +141,7 @@ export interface StudentSubmission {
 }
 
 export interface StoreData {
+  schools: SchoolProfile[];
   teachers: TeacherAccount[];
   admins: AdminManagerAccount[];
   superAdmin?: SuperAdminAccount;
@@ -125,14 +160,19 @@ const DEFAULT_SUPABASE_ANON_KEY =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1teHd4ZWZsb2p4cmJha3dqdnNtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyNTg0OTQsImV4cCI6MjExMTgzNDQ5NH0.i7yhbENWU_nzWZ2hPjR614ZWa3Hz8wbzqjd1tr9SjqA';
 const REMOTE_STORE_ID = 'portal_store_v1';
 
-function getSupabaseConfig(): { url: string; key: string } {
+export function getDefaultSupabaseConfig(): { url: string; key: string } {
   const url = (process.env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/+$/, '');
   const key = (process.env.SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY).trim();
   return { url, key };
 }
 
+function getSupabaseConfig(): { url: string; key: string } {
+  return getDefaultSupabaseConfig();
+}
+
 function createEmptyStore(): StoreData {
   return {
+    schools: [],
     teachers: [],
     admins: [],
     packages: [],
@@ -144,6 +184,7 @@ function createEmptyStore(): StoreData {
 function normalizeStore(raw: Partial<StoreData> | null | undefined): StoreData {
   if (!raw || typeof raw !== 'object') return createEmptyStore();
   return {
+    schools: Array.isArray(raw.schools) ? raw.schools : [],
     teachers: Array.isArray(raw.teachers) ? raw.teachers : [],
     admins: Array.isArray(raw.admins) ? raw.admins : [],
     superAdmin:
@@ -161,6 +202,7 @@ function normalizeStore(raw: Partial<StoreData> | null | undefined): StoreData {
 
 function hasMeaningfulData(store: StoreData): boolean {
   return (
+    store.schools.length > 0 ||
     store.teachers.length > 0 ||
     store.admins.length > 0 ||
     Boolean(store.superAdmin) ||
@@ -343,6 +385,7 @@ function mergeStores(local: StoreData, remote: StoreData, preferRemote: boolean)
   }
 
   return {
+    schools: mergeNamedRecords(local.schools, remote.schools, preferRemote),
     teachers: mergeNamedRecords(local.teachers, remote.teachers, preferRemote),
     admins: mergeNamedRecords(local.admins, remote.admins, preferRemote),
     superAdmin,
@@ -493,6 +536,37 @@ export function isValidBelajarIdEmail(email: string): boolean {
   return /^[a-z0-9._%+-]+@([a-z0-9-]+\.)*belajar\.id$/.test(normalized);
 }
 
+export function slugifySchool(raw: string): string {
+  return String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+}
+
+export function isSafeHttpUrl(raw: string): boolean {
+  const val = String(raw || '').trim();
+  if (!val) return false;
+  try {
+    const parsed = new URL(val);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+export function isSupabaseServiceRoleJwt(key: string): boolean {
+  try {
+    const parts = String(key || '').trim().split('.');
+    if (parts.length !== 3) return false;
+    const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf-8')) as { role?: string };
+    return payload?.role === 'service_role';
+  } catch {
+    return false;
+  }
+}
+
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
   const derived = crypto.scryptSync(password, salt, 64).toString('hex');
@@ -516,6 +590,7 @@ export interface AuthTokenPayload {
   email?: string;
   username?: string;
   name: string;
+  schoolId?: string;
   exp: number;
 }
 
