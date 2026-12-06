@@ -200,11 +200,23 @@ async function requireAdmin(req: AuthedRequest, res: Response, next: NextFunctio
         return res.status(403).json({ error: 'Sekolah Anda sedang dinonaktifkan oleh Admin Pemilik.' });
       }
     }
-    req.auth = { ...payload, schoolId: admin.schoolId || payload.schoolId };
+    const canAccessSettings = admin.createdByRole !== 'admin';
+    req.auth = { ...payload, schoolId: admin.schoolId || payload.schoolId, canAccessSettings };
     return next();
   }
-  req.auth = payload;
+  req.auth = { ...payload, canAccessSettings: true };
   return next();
+}
+
+async function requirePrimaryAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
+  await requireAdmin(req, res, () => {
+    if (req.auth?.role === 'superadmin' || req.auth?.canAccessSettings) {
+      return next();
+    }
+    return res.status(403).json({
+      error: 'Akses ditolak. Menu Setting hanya dapat dibuka oleh Admin Pengelola yang ditambahkan oleh Admin Pemilik aplikasi.',
+    });
+  });
 }
 
 function requireSuperAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
@@ -213,8 +225,34 @@ function requireSuperAdmin(req: AuthedRequest, res: Response, next: NextFunction
   if (!payload || payload.role !== 'superadmin') {
     return res.status(401).json({ error: 'Otorisasi Admin Pemilik (Super Admin) diperlukan.' });
   }
-  req.auth = payload;
+  req.auth = { ...payload, canAccessSettings: true };
   return next();
+}
+
+function sanitizeTargetClasses(raw: unknown): string[] {
+  const items = Array.isArray(raw)
+    ? raw
+    : typeof raw === 'string'
+    ? raw.split(/[\n,;]+/)
+    : [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of items) {
+    const clean = String(item || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(clean);
+    if (result.length >= 200) break;
+  }
+  return result;
+}
+
+function timingSafeTokenEqual(a: string, b: string): boolean {
+  const hashA = crypto.createHash('sha256').update(a).digest();
+  const hashB = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
 }
 
 function toPublicSchool(school: SchoolProfile) {
@@ -232,6 +270,8 @@ function toPublicSchool(school: SchoolProfile) {
     logoUrl: school.logoUrl || '',
     supabaseUrl: school.supabaseUrl,
     supabaseAnonKey: school.supabaseAnonKey,
+    highCapacityMode: Boolean(school.highCapacityMode),
+    targetClasses: Array.isArray(school.targetClasses) ? school.targetClasses : [],
     active: school.active !== false,
   };
 }
@@ -752,8 +792,10 @@ async function startServer() {
         email: teacher.email,
         nip: teacher.nip,
         subject: teacher.subject,
-        school: teacher.school,
+        schoolId: teacher.schoolId || '',
+        school: teacherSchool?.name || teacher.school,
       },
+      school: teacherSchool ? toPublicSchool(teacherSchool) : undefined,
     });
   });
 
@@ -1210,6 +1252,7 @@ async function startServer() {
         questionModeRaw === 'ESAY' ? 'ESAY' : questionModeRaw === 'PG+ESAY' ? 'PG+ESAY' : 'PG';
       const kkm = Math.min(100, Math.max(1, Number(req.body?.kkm) || 75));
       const publishNow = Boolean(req.body?.publish);
+      const requestedScope = req.body?.publishScope === 'daily_direct' ? 'daily_direct' : 'admin_scheduled';
       const rawQuestions = Array.isArray(req.body?.questions) ? req.body.questions : [];
       const questions = sanitizeQuestions(rawQuestions);
 
@@ -1228,6 +1271,9 @@ async function startServer() {
         }
         const existing = store.packages[idx];
         const nextStatus: 'draft' | 'published' = publishNow ? 'published' : existing.status;
+        const nextScope: 'admin_scheduled' | 'daily_direct' | undefined = publishNow
+          ? requestedScope
+          : existing.publishScope;
         const updated: QuestionPackage = {
           ...existing,
           title,
@@ -1239,6 +1285,7 @@ async function startServer() {
           kkm,
           questions,
           status: nextStatus,
+          publishScope: nextScope,
           updatedAt: now,
           publishedAt: nextStatus === 'published' ? existing.publishedAt || now : existing.publishedAt,
         };
@@ -1262,6 +1309,7 @@ async function startServer() {
         questionMode,
         kkm,
         status: publishNow ? 'published' : 'draft',
+        publishScope: publishNow ? requestedScope : undefined,
         questions,
         adoptedCount: 0,
         adoptedExamIds: [],
@@ -1290,10 +1338,87 @@ async function startServer() {
     }
     const desired = req.body?.publish !== undefined ? Boolean(req.body.publish) : pkg.status !== 'published';
     pkg.status = desired ? 'published' : 'draft';
+    if (desired) {
+      pkg.publishScope = 'admin_scheduled';
+    } else if (pkg.directShare) {
+      pkg.directShare.active = false;
+    }
     pkg.updatedAt = Date.now();
     if (desired && !pkg.publishedAt) {
       pkg.publishedAt = Date.now();
     }
+    await saveStoreAsync();
+    return res.json({ package: pkg });
+  });
+
+  app.post('/api/teacher/packages/:id/share-daily', requireTeacher, async (req: AuthedRequest, res) => {
+    const store = await refreshStoreFromRemote(true);
+    const pkg = store.packages.find((p) => p.id === req.params.id && p.teacherId === req.auth!.sub);
+    if (!pkg) {
+      return res.status(404).json({ error: 'Paket soal tidak ditemukan.' });
+    }
+    if (pkg.questions.length === 0) {
+      return res.status(400).json({ error: 'Tidak dapat membagikan paket yang belum memiliki butir soal.' });
+    }
+
+    const targetClasses = sanitizeTargetClasses(req.body?.targetClasses);
+    if (targetClasses.length === 0) {
+      return res.status(400).json({ error: 'Pilih minimal 1 kelas target untuk Ulangan Harian.' });
+    }
+
+    const rawDate = String(req.body?.date || '').trim();
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : new Date().toISOString().slice(0, 10);
+    const rawDuration = Number(req.body?.duration);
+    const duration = Number.isFinite(rawDuration) ? Math.min(300, Math.max(5, Math.round(rawDuration))) : 60;
+    const token = String(req.body?.token || '')
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9_-]/g, '');
+    if (token.length < 3 || token.length > 16) {
+      return res.status(400).json({ error: 'Token Ulangan Harian wajib 3–16 karakter (huruf/angka).' });
+    }
+    const pin = String(req.body?.pin || '1234').trim().slice(0, 16) || '1234';
+    if (pin.length < 3) {
+      return res.status(400).json({ error: 'PIN pengawas minimal 3 karakter.' });
+    }
+    const camera = Boolean(req.body?.camera);
+    const active = req.body?.active !== undefined ? Boolean(req.body.active) : true;
+
+    const now = Date.now();
+    pkg.status = 'published';
+    pkg.publishScope = 'daily_direct';
+    pkg.publishedAt = pkg.publishedAt || now;
+    pkg.directShare = {
+      targetClasses,
+      date,
+      duration,
+      token,
+      pin,
+      camera,
+      active,
+      sharedAt: now,
+    };
+    pkg.updatedAt = now;
+    await saveStoreAsync();
+    return res.json({ package: pkg });
+  });
+
+  app.post('/api/teacher/packages/:id/daily-toggle', requireTeacher, async (req: AuthedRequest, res) => {
+    const store = await refreshStoreFromRemote(true);
+    const pkg = store.packages.find((p) => p.id === req.params.id && p.teacherId === req.auth!.sub);
+    if (!pkg) {
+      return res.status(404).json({ error: 'Paket soal tidak ditemukan.' });
+    }
+    if (!pkg.directShare) {
+      return res.status(400).json({ error: 'Paket ini belum pernah dibagikan sebagai Ulangan Harian.' });
+    }
+    const nextActive = req.body?.active !== undefined ? Boolean(req.body.active) : !pkg.directShare.active;
+    pkg.directShare.active = nextActive;
+    if (nextActive) {
+      pkg.status = 'published';
+      pkg.publishScope = 'daily_direct';
+    }
+    pkg.updatedAt = Date.now();
     await saveStoreAsync();
     return res.json({ package: pkg });
   });
@@ -1550,8 +1675,11 @@ async function startServer() {
     }
     store.adminPasswordHash = hashPassword(password);
     await saveStoreAsync();
-    const token = signAuthToken({ sub: 'admin', role: 'admin', username: 'admin', name: 'Administrator' });
-    return res.status(201).json({ token, admin: { id: 'admin', username: 'admin', name: 'Administrator', role: 'admin' } });
+    const token = signAuthToken({ sub: 'admin', role: 'admin', username: 'admin', name: 'Administrator', canAccessSettings: true });
+    return res.status(201).json({
+      token,
+      admin: { id: 'admin', username: 'admin', name: 'Administrator', role: 'admin', createdByRole: 'superadmin', canAccessSettings: true },
+    });
   });
 
   app.post('/api/admin/login', async (req, res) => {
@@ -1585,14 +1713,14 @@ async function startServer() {
       }
     }
 
-    // 1. Check managed Admin Pengelola accounts created by Super Admin
+    // 1. Check managed Admin Pengelola accounts created by Super Admin or Primary Admin
     if (store.admins.length > 0) {
       const manager = store.admins.find(
         (a) => (a.email || a.username || '').toLowerCase() === email
       );
       if (manager) {
         if (!manager.active) {
-          return res.status(403).json({ error: 'Akun Admin Pengelola ini sedang dinonaktifkan oleh Super Admin.' });
+          return res.status(403).json({ error: 'Akun Admin Pengelola ini sedang dinonaktifkan oleh Admin sekolah atau Super Admin.' });
         }
         if (!verifyPassword(password, manager.passwordHash)) {
           return res.status(401).json({ error: 'Email belajar.id atau password Admin Pengelola tidak cocok.' });
@@ -1609,12 +1737,15 @@ async function startServer() {
           return res.status(403).json({ error: 'Sekolah Anda sedang dinonaktifkan oleh Admin Pemilik.' });
         }
         const resolvedEmail = manager.email || email;
+        const createdByRole = manager.createdByRole || 'superadmin';
+        const canAccessSettings = createdByRole !== 'admin';
         const token = signAuthToken({
           sub: manager.id,
           role: 'admin',
           email: resolvedEmail,
           name: manager.name,
           schoolId: manager.schoolId,
+          canAccessSettings,
         });
         return res.json({
           token,
@@ -1626,6 +1757,8 @@ async function startServer() {
             schoolId: manager.schoolId,
             schoolName: managerSchool?.name || manager.schoolName || '',
             schoolSlug: managerSchool?.slug || manager.schoolSlug || '',
+            createdByRole,
+            canAccessSettings,
           },
           school: managerSchool ? toPublicSchool(managerSchool) : undefined,
         });
@@ -1639,17 +1772,17 @@ async function startServer() {
         const a = Buffer.from(password);
         const b = Buffer.from(envPass);
         if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
-          const token = signAuthToken({ sub: 'admin', role: 'admin', email, name: 'Admin Pengelola' });
+          const token = signAuthToken({ sub: 'admin', role: 'admin', email, name: 'Admin Pengelola', canAccessSettings: true });
           return res.json({
             token,
-            admin: { id: 'admin', email, name: 'Admin Pengelola', role: 'admin' },
+            admin: { id: 'admin', email, name: 'Admin Pengelola', role: 'admin', createdByRole: 'superadmin', canAccessSettings: true },
           });
         }
       } else if (store.adminPasswordHash && verifyPassword(password, store.adminPasswordHash)) {
-        const token = signAuthToken({ sub: 'admin', role: 'admin', email, name: 'Admin Pengelola' });
+        const token = signAuthToken({ sub: 'admin', role: 'admin', email, name: 'Admin Pengelola', canAccessSettings: true });
         return res.json({
           token,
-          admin: { id: 'admin', email, name: 'Admin Pengelola', role: 'admin' },
+          admin: { id: 'admin', email, name: 'Admin Pengelola', role: 'admin', createdByRole: 'superadmin', canAccessSettings: true },
         });
       } else {
         return res.status(409).json({
@@ -1667,6 +1800,9 @@ async function startServer() {
     const school = req.auth?.schoolId
       ? store.schools.find((s) => s.id === req.auth!.schoolId)
       : undefined;
+    const manager = req.auth?.sub !== 'admin' ? store.admins.find((a) => a.id === req.auth!.sub) : undefined;
+    const createdByRole = manager?.createdByRole || 'superadmin';
+    const canAccessSettings = req.auth?.role === 'superadmin' || Boolean(req.auth?.canAccessSettings);
     return res.json({
       admin: {
         id: req.auth!.sub,
@@ -1676,6 +1812,8 @@ async function startServer() {
         schoolId: req.auth!.schoolId || '',
         schoolName: school?.name || '',
         schoolSlug: school?.slug || '',
+        createdByRole,
+        canAccessSettings,
       },
       school: school ? toPublicSchool(school) : undefined,
     });
@@ -1855,6 +1993,8 @@ async function startServer() {
     const logoUrl = String(req.body?.logoUrl || '').trim();
     const supabaseUrl = (String(req.body?.supabaseUrl || '').trim() || defaults.url).replace(/\/+$/, '');
     const supabaseAnonKey = String(req.body?.supabaseAnonKey || '').trim() || defaults.key;
+    const highCapacityMode = Boolean(req.body?.highCapacityMode);
+    const targetClasses = sanitizeTargetClasses(req.body?.targetClasses);
     const active = req.body?.active !== undefined ? Boolean(req.body.active) : true;
 
     if (name.length < 3) {
@@ -1900,6 +2040,8 @@ async function startServer() {
       logoUrl: logoUrl || undefined,
       supabaseUrl,
       supabaseAnonKey,
+      highCapacityMode,
+      targetClasses,
       active,
       createdAt: now,
       updatedAt: now,
@@ -1938,6 +2080,14 @@ async function startServer() {
     const logoUrl = String(req.body?.logoUrl ?? (school.logoUrl || '')).trim();
     const supabaseUrl = String(req.body?.supabaseUrl ?? school.supabaseUrl).trim().replace(/\/+$/, '');
     const supabaseAnonKey = String(req.body?.supabaseAnonKey ?? school.supabaseAnonKey).trim();
+    const highCapacityMode =
+      req.body?.highCapacityMode !== undefined ? Boolean(req.body.highCapacityMode) : Boolean(school.highCapacityMode);
+    const hasTargetClassesInput = req.body?.targetClasses !== undefined;
+    const targetClasses = hasTargetClassesInput
+      ? sanitizeTargetClasses(req.body?.targetClasses)
+      : Array.isArray(school.targetClasses)
+      ? school.targetClasses
+      : [];
     const active = req.body?.active !== undefined ? Boolean(req.body.active) : school.active;
 
     if (name.length < 3) {
@@ -1980,6 +2130,8 @@ async function startServer() {
     school.logoUrl = logoUrl || undefined;
     school.supabaseUrl = supabaseUrl;
     school.supabaseAnonKey = supabaseAnonKey;
+    school.highCapacityMode = highCapacityMode;
+    school.targetClasses = targetClasses;
     school.active = active;
     school.updatedAt = Date.now();
 
@@ -2232,6 +2384,7 @@ async function startServer() {
           schoolId: a.schoolId || '',
           schoolName: sch?.name || a.schoolName || '',
           schoolSlug: sch?.slug || a.schoolSlug || '',
+          createdByRole: a.createdByRole || 'superadmin',
           active: a.active !== false,
           createdAt: a.createdAt,
           updatedAt: a.updatedAt,
@@ -2276,6 +2429,7 @@ async function startServer() {
       schoolId: school?.id,
       schoolName: school?.name,
       schoolSlug: school?.slug,
+      createdByRole: 'superadmin' as const,
       passwordHash: hashPassword(password),
       active,
       createdAt: now,
@@ -2292,6 +2446,7 @@ async function startServer() {
         schoolId: admin.schoolId || '',
         schoolName: admin.schoolName || '',
         schoolSlug: admin.schoolSlug || '',
+        createdByRole: 'superadmin',
         active: admin.active,
         createdAt: admin.createdAt,
         updatedAt: admin.updatedAt,
@@ -2375,16 +2530,307 @@ async function startServer() {
     const store = await refreshStoreFromRemote();
     const schoolId = req.auth!.schoolId;
     const school = schoolId ? store.schools.find((s) => s.id === schoolId) : undefined;
-    const pendingTeachers = store.teachers.filter((t) =>
-      schoolId ? t.schoolId === schoolId && t.approvalStatus === 'pending' : t.approvalStatus === 'pending'
-    ).length;
+    const canAccessSettings = req.auth!.role === 'superadmin' || Boolean(req.auth!.canAccessSettings);
+    const pendingTeachers = canAccessSettings
+      ? store.teachers.filter((t) =>
+          schoolId ? t.schoolId === schoolId && t.approvalStatus === 'pending' : t.approvalStatus === 'pending'
+        ).length
+      : 0;
     return res.json({
       school: school ? toPublicSchool(school) : null,
       pendingTeachers,
+      canAccessSettings,
     });
   });
 
-  app.get('/api/admin/teachers', requireAdmin, async (req: AuthedRequest, res) => {
+  app.put('/api/admin/school-capacity', requireAdmin, async (req: AuthedRequest, res) => {
+    const store = await refreshStoreFromRemote(true);
+    const highCapacityMode = Boolean(req.body?.highCapacityMode);
+    const requestedSchoolId = String(req.body?.schoolId || '').trim();
+    const targetSchoolId =
+      req.auth!.role === 'superadmin' && requestedSchoolId ? requestedSchoolId : req.auth!.schoolId;
+
+    if (!targetSchoolId) {
+      return res.json({ ok: true, highCapacityMode, school: null });
+    }
+
+    const school = store.schools.find((s) => s.id === targetSchoolId);
+    if (!school) {
+      return res.status(404).json({ error: 'Profil sekolah tidak ditemukan.' });
+    }
+    if (req.auth!.role === 'admin' && req.auth!.schoolId && school.id !== req.auth!.schoolId) {
+      return res.status(403).json({ error: 'Anda hanya dapat mengubah mode kapasitas sekolah Anda sendiri.' });
+    }
+
+    school.highCapacityMode = highCapacityMode;
+    school.updatedAt = Date.now();
+    await saveStoreAsync();
+
+    return res.json({
+      ok: true,
+      highCapacityMode: Boolean(school.highCapacityMode),
+      school: toPublicSchool(school),
+    });
+  });
+
+  // --- MENU SETTING (KHUSUS ADMIN PENGELOLA UTAMA YANG DITAMBAHKAN ADMIN PEMILIK) ---
+  app.put('/api/admin/school-classes', requirePrimaryAdmin, async (req: AuthedRequest, res) => {
+    const store = await refreshStoreFromRemote(true);
+    const targetClasses = sanitizeTargetClasses(req.body?.targetClasses);
+    const requestedSchoolId = String(req.body?.schoolId || '').trim();
+    const targetSchoolId =
+      req.auth!.role === 'superadmin' && requestedSchoolId ? requestedSchoolId : req.auth!.schoolId;
+
+    if (!targetSchoolId) {
+      return res.json({ ok: true, targetClasses, school: null });
+    }
+
+    const school = store.schools.find((s) => s.id === targetSchoolId);
+    if (!school) {
+      return res.status(404).json({ error: 'Profil sekolah tidak ditemukan.' });
+    }
+    if (req.auth!.role === 'admin' && req.auth!.schoolId && school.id !== req.auth!.schoolId) {
+      return res.status(403).json({ error: 'Anda hanya dapat mengatur daftar kelas sekolah Anda sendiri.' });
+    }
+
+    school.targetClasses = targetClasses;
+    school.updatedAt = Date.now();
+    await saveStoreAsync();
+
+    return res.json({
+      ok: true,
+      targetClasses: school.targetClasses,
+      school: toPublicSchool(school),
+    });
+  });
+
+  app.put('/api/admin/school-supabase', requirePrimaryAdmin, async (req: AuthedRequest, res) => {
+    const store = await refreshStoreFromRemote(true);
+    const supabaseUrl = String(req.body?.supabaseUrl || '').trim().replace(/\/+$/, '');
+    const supabaseAnonKey = String(req.body?.supabaseAnonKey || '').trim();
+    const requestedSchoolId = String(req.body?.schoolId || '').trim();
+    const targetSchoolId =
+      req.auth!.role === 'superadmin' && requestedSchoolId ? requestedSchoolId : req.auth!.schoolId;
+
+    if (!supabaseUrl.startsWith('https://') || !isSafeHttpUrl(supabaseUrl)) {
+      return res.status(400).json({ error: 'Supabase Project URL harus berupa URL https:// yang valid.' });
+    }
+    if (!supabaseAnonKey) {
+      return res.status(400).json({ error: 'Supabase Anon Public Key wajib diisi.' });
+    }
+    if (isSupabaseServiceRoleJwt(supabaseAnonKey)) {
+      return res.status(400).json({ error: 'Jangan masukkan kunci rahasia service_role! Gunakan Supabase Anon Public Key.' });
+    }
+
+    if (!targetSchoolId) {
+      return res.json({
+        ok: true,
+        localOnly: true,
+        supabaseUrl,
+        supabaseAnonKey,
+        school: null,
+      });
+    }
+
+    const school = store.schools.find((s) => s.id === targetSchoolId);
+    if (!school) {
+      return res.status(404).json({ error: 'Profil sekolah tidak ditemukan.' });
+    }
+    if (req.auth!.role === 'admin' && req.auth!.schoolId && school.id !== req.auth!.schoolId) {
+      return res.status(403).json({ error: 'Anda hanya dapat mengubah konfigurasi Supabase sekolah Anda sendiri.' });
+    }
+
+    school.supabaseUrl = supabaseUrl;
+    school.supabaseAnonKey = supabaseAnonKey;
+    school.updatedAt = Date.now();
+    await saveStoreAsync();
+
+    return res.json({
+      ok: true,
+      school: toPublicSchool(school),
+    });
+  });
+
+  // --- CRUD ADMIN PENGELOLA LAIN (CO-ADMIN SEKOLAH, HANYA ADMIN UTAMA) ---
+  app.get('/api/admin/co-admins', requirePrimaryAdmin, async (req: AuthedRequest, res) => {
+    const store = await refreshStoreFromRemote();
+    const schoolId = req.auth!.schoolId;
+    if (req.auth!.role === 'admin' && store.schools.length > 0 && !schoolId) {
+      return res.json({ admins: [], schoolMissing: true });
+    }
+    const admins = store.admins
+      .filter((a) => {
+        if (schoolId) return a.schoolId === schoolId;
+        return req.auth!.role === 'superadmin' || !a.schoolId;
+      })
+      .slice()
+      .sort((a, b) => {
+        const aPrimary = a.createdByRole !== 'admin' ? 0 : 1;
+        const bPrimary = b.createdByRole !== 'admin' ? 0 : 1;
+        if (aPrimary !== bPrimary) return aPrimary - bPrimary;
+        return b.createdAt - a.createdAt;
+      })
+      .map((a) => ({
+        id: a.id,
+        name: a.name,
+        email: a.email || a.username || '',
+        schoolId: a.schoolId || '',
+        schoolName: a.schoolName || '',
+        createdByRole: a.createdByRole || 'superadmin',
+        isPrimary: a.createdByRole !== 'admin',
+        isSelf: a.id === req.auth!.sub,
+        active: a.active !== false,
+        createdAt: a.createdAt,
+        updatedAt: a.updatedAt,
+      }));
+    return res.json({ admins });
+  });
+
+  app.post('/api/admin/co-admins', requirePrimaryAdmin, async (req: AuthedRequest, res) => {
+    const store = await refreshStoreFromRemote(true);
+    const schoolId = req.auth!.schoolId;
+    if (req.auth!.role === 'admin' && store.schools.length > 0 && !schoolId) {
+      return res.status(403).json({
+        error: 'Akun Admin Anda belum ditautkan ke sekolah mana pun oleh Admin Pemilik.',
+      });
+    }
+
+    const school = schoolId ? store.schools.find((s) => s.id === schoolId) : undefined;
+    const name = String(req.body?.name || '').trim();
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const password = String(req.body?.password || '');
+    const active = req.body?.active !== undefined ? Boolean(req.body.active) : true;
+
+    if (name.length < 2) {
+      return res.status(400).json({ error: 'Nama Admin Pengelola lain minimal 2 karakter.' });
+    }
+    if (!isValidBelajarIdEmail(email)) {
+      return res.status(400).json({
+        error: 'Email Admin Pengelola wajib menggunakan akun resmi belajar.id.',
+      });
+    }
+    if (password.length < 6) {
+      return res.status(400).json({ error: 'Password awal minimal 6 karakter.' });
+    }
+    if (store.admins.some((a) => (a.email || a.username || '').toLowerCase() === email)) {
+      return res.status(409).json({ error: 'Email belajar.id ini sudah terdaftar sebagai Admin Pengelola.' });
+    }
+
+    const now = Date.now();
+    const coAdmin = {
+      id: `adm_${crypto.randomUUID().slice(0, 12)}`,
+      name,
+      email,
+      schoolId: school?.id,
+      schoolName: school?.name,
+      schoolSlug: school?.slug,
+      createdByRole: 'admin' as const,
+      createdByAdminId: req.auth!.sub,
+      passwordHash: hashPassword(password),
+      active,
+      createdAt: now,
+      updatedAt: now,
+    };
+    store.admins.unshift(coAdmin);
+    await saveStoreAsync();
+
+    return res.status(201).json({
+      admin: {
+        id: coAdmin.id,
+        name: coAdmin.name,
+        email: coAdmin.email,
+        schoolId: coAdmin.schoolId || '',
+        schoolName: coAdmin.schoolName || '',
+        createdByRole: 'admin',
+        isPrimary: false,
+        isSelf: false,
+        active: coAdmin.active,
+        createdAt: coAdmin.createdAt,
+        updatedAt: coAdmin.updatedAt,
+      },
+    });
+  });
+
+  app.put('/api/admin/co-admins/:id', requirePrimaryAdmin, async (req: AuthedRequest, res) => {
+    const store = await refreshStoreFromRemote(true);
+    const target = store.admins.find((a) => a.id === req.params.id);
+    if (!target) {
+      return res.status(404).json({ error: 'Akun Admin Pengelola lain tidak ditemukan.' });
+    }
+    if (target.createdByRole !== 'admin') {
+      return res.status(403).json({
+        error: 'Akun Admin Utama yang ditambahkan Admin Pemilik hanya dapat diubah oleh Admin Pemilik.',
+      });
+    }
+    if (req.auth!.role === 'admin' && req.auth!.schoolId && target.schoolId !== req.auth!.schoolId) {
+      return res.status(403).json({ error: 'Anda hanya dapat mengelola admin dari sekolah Anda sendiri.' });
+    }
+
+    const name = String(req.body?.name ?? target.name).trim();
+    const email = String(req.body?.email ?? target.email ?? '').trim().toLowerCase();
+    const active = req.body?.active !== undefined ? Boolean(req.body.active) : target.active !== false;
+    const password = String(req.body?.password || '');
+
+    if (name.length < 2) {
+      return res.status(400).json({ error: 'Nama Admin Pengelola minimal 2 karakter.' });
+    }
+    if (!isValidBelajarIdEmail(email)) {
+      return res.status(400).json({ error: 'Email wajib menggunakan akun resmi belajar.id.' });
+    }
+    if (store.admins.some((a) => a.id !== target.id && (a.email || a.username || '').toLowerCase() === email)) {
+      return res.status(409).json({ error: 'Email belajar.id ini sudah digunakan akun Admin Pengelola lain.' });
+    }
+    if (password && password.length < 6) {
+      return res.status(400).json({ error: 'Password baru minimal 6 karakter.' });
+    }
+
+    target.name = name;
+    target.email = email;
+    target.active = active;
+    target.updatedAt = Date.now();
+    if (password) {
+      target.passwordHash = hashPassword(password);
+    }
+    await saveStoreAsync();
+
+    return res.json({
+      admin: {
+        id: target.id,
+        name: target.name,
+        email: target.email,
+        schoolId: target.schoolId || '',
+        schoolName: target.schoolName || '',
+        createdByRole: target.createdByRole || 'admin',
+        isPrimary: false,
+        isSelf: false,
+        active: target.active,
+        createdAt: target.createdAt,
+        updatedAt: target.updatedAt,
+      },
+    });
+  });
+
+  app.delete('/api/admin/co-admins/:id', requirePrimaryAdmin, async (req: AuthedRequest, res) => {
+    const store = await refreshStoreFromRemote(true);
+    const idx = store.admins.findIndex((a) => a.id === req.params.id);
+    if (idx === -1) {
+      return res.status(404).json({ error: 'Akun Admin Pengelola lain tidak ditemukan.' });
+    }
+    const target = store.admins[idx];
+    if (target.createdByRole !== 'admin') {
+      return res.status(403).json({
+        error: 'Akun Admin Utama yang ditambahkan Admin Pemilik tidak dapat dihapus dari menu Setting.',
+      });
+    }
+    if (req.auth!.role === 'admin' && req.auth!.schoolId && target.schoolId !== req.auth!.schoolId) {
+      return res.status(403).json({ error: 'Anda hanya dapat menghapus admin dari sekolah Anda sendiri.' });
+    }
+    store.admins.splice(idx, 1);
+    await saveStoreAsync();
+    return res.json({ ok: true });
+  });
+
+  app.get('/api/admin/teachers', requirePrimaryAdmin, async (req: AuthedRequest, res) => {
     const store = await refreshStoreFromRemote();
     const schoolId = req.auth!.schoolId;
     if (req.auth!.role === 'admin' && !schoolId && store.schools.length > 0) {
@@ -2419,7 +2865,7 @@ async function startServer() {
     return res.json({ teachers });
   });
 
-  app.post('/api/admin/teachers', requireAdmin, async (req: AuthedRequest, res) => {
+  app.post('/api/admin/teachers', requirePrimaryAdmin, async (req: AuthedRequest, res) => {
     const store = await refreshStoreFromRemote(true);
     const schoolId = req.auth!.schoolId;
     if (req.auth!.role === 'admin' && store.schools.length > 0 && !schoolId) {
@@ -2485,7 +2931,7 @@ async function startServer() {
     });
   });
 
-  app.put('/api/admin/teachers/:id', requireAdmin, async (req: AuthedRequest, res) => {
+  app.put('/api/admin/teachers/:id', requirePrimaryAdmin, async (req: AuthedRequest, res) => {
     const store = await refreshStoreFromRemote(true);
     const teacher = store.teachers.find((t) => t.id === req.params.id);
     if (!teacher) {
@@ -2553,7 +2999,7 @@ async function startServer() {
     });
   });
 
-  app.post('/api/admin/teachers/:id/approve', requireAdmin, async (req: AuthedRequest, res) => {
+  app.post('/api/admin/teachers/:id/approve', requirePrimaryAdmin, async (req: AuthedRequest, res) => {
     const store = await refreshStoreFromRemote(true);
     const teacher = store.teachers.find((t) => t.id === req.params.id);
     if (!teacher) {
@@ -2576,7 +3022,7 @@ async function startServer() {
     return res.json({ ok: true, approvalStatus: 'approved' });
   });
 
-  app.post('/api/admin/teachers/:id/reject', requireAdmin, async (req: AuthedRequest, res) => {
+  app.post('/api/admin/teachers/:id/reject', requirePrimaryAdmin, async (req: AuthedRequest, res) => {
     const store = await refreshStoreFromRemote(true);
     const teacher = store.teachers.find((t) => t.id === req.params.id);
     if (!teacher) {
@@ -2597,7 +3043,7 @@ async function startServer() {
     return res.json({ ok: true, approvalStatus: 'rejected' });
   });
 
-  app.delete('/api/admin/teachers/:id', requireAdmin, async (req: AuthedRequest, res) => {
+  app.delete('/api/admin/teachers/:id', requirePrimaryAdmin, async (req: AuthedRequest, res) => {
     const store = await refreshStoreFromRemote(true);
     const idx = store.teachers.findIndex((t) => t.id === req.params.id);
     if (idx === -1) {
@@ -2620,7 +3066,7 @@ async function startServer() {
     const schoolId = req.auth!.schoolId;
     const published = store.packages
       .filter((p) => {
-        if (p.status !== 'published') return false;
+        if (p.status !== 'published' || p.publishScope === 'daily_direct') return false;
         if (req.auth!.role === 'superadmin') return true;
         if (schoolId) {
           if (p.schoolId) return p.schoolId === schoolId;
@@ -2635,9 +3081,11 @@ async function startServer() {
 
   app.post('/api/admin/adopt-package/:id', requireAdmin, async (req: AuthedRequest, res) => {
     const store = await refreshStoreFromRemote(true);
-    const pkg = store.packages.find((p) => p.id === req.params.id && p.status === 'published');
+    const pkg = store.packages.find(
+      (p) => p.id === req.params.id && p.status === 'published' && p.publishScope !== 'daily_direct'
+    );
     if (!pkg) {
-      return res.status(404).json({ error: 'Paket soal terpublikasi tidak ditemukan.' });
+      return res.status(404).json({ error: 'Paket soal terpublikasi untuk Admin tidak ditemukan.' });
     }
     if (req.auth!.role === 'admin' && req.auth!.schoolId) {
       const pkgTeacher = store.teachers.find((t) => t.id === pkg.teacherId);
@@ -2662,13 +3110,113 @@ async function startServer() {
   });
 
   // =========================================================================
-  // 6. STUDENT CBT EXAM RUNNER & SUBMISSIONS / FEEDBACK VIEW
+  // 6. STUDENT CBT EXAM RUNNER, DIRECT DAILY EXAMS & SUBMISSIONS
   // =========================================================================
+  app.get('/api/student/daily-exams', async (req, res) => {
+    const store = await refreshStoreFromRemote();
+    const schoolId = String(req.query.schoolId || '').trim();
+    const kelas = String(req.query.kelas || '').trim().toLowerCase();
+
+    if (store.schools.length > 0 && !schoolId) {
+      return res.json({ exams: [] });
+    }
+
+    const exams = store.packages
+      .filter((p) => {
+        if (p.status !== 'published' || p.publishScope !== 'daily_direct') return false;
+        if (!p.directShare || p.directShare.active !== true) return false;
+        const teacher = store.teachers.find((t) => t.id === p.teacherId);
+        const pkgSchoolId = p.schoolId || teacher?.schoolId;
+        if (store.schools.length > 0 && pkgSchoolId !== schoolId) return false;
+        if (schoolId && pkgSchoolId && pkgSchoolId !== schoolId) return false;
+        if (kelas) {
+          const matchesClass = p.directShare.targetClasses.some(
+            (c) => String(c || '').trim().toLowerCase() === kelas
+          );
+          if (!matchesClass) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => (b.directShare?.sharedAt || b.updatedAt) - (a.directShare?.sharedAt || a.updatedAt))
+      .map((p) => {
+        const teacher = store.teachers.find((t) => t.id === p.teacherId);
+        const pkgSchoolId = p.schoolId || teacher?.schoolId;
+        const school = pkgSchoolId ? store.schools.find((s) => s.id === pkgSchoolId) : undefined;
+        return {
+          id: p.id,
+          title: p.title,
+          mapel: p.mapel,
+          teacherName: p.teacherName,
+          questionCount: p.questions.length,
+          questionMode: p.questionMode,
+          kelas: p.directShare!.targetClasses,
+          date: p.directShare!.date,
+          duration: p.directShare!.duration,
+          camera: school?.highCapacityMode ? false : Boolean(p.directShare!.camera),
+        };
+      });
+
+    return res.json({ exams });
+  });
+
+  app.post('/api/student/daily-exams/:id/verify-token', async (req, res) => {
+    const store = await refreshStoreFromRemote();
+    const pkg = store.packages.find(
+      (p) =>
+        p.id === req.params.id &&
+        p.status === 'published' &&
+        p.publishScope === 'daily_direct' &&
+        p.directShare?.active === true
+    );
+    if (!pkg || !pkg.directShare) {
+      return res.status(404).json({ error: 'Ulangan harian tidak ditemukan atau sedang dinonaktifkan.' });
+    }
+
+    const schoolId = String(req.body?.schoolId || '').trim();
+    const studentClass = String(req.body?.studentClass || '').trim().toLowerCase();
+    const inputToken = String(req.body?.token || '').trim().toUpperCase();
+
+    const teacher = store.teachers.find((t) => t.id === pkg.teacherId);
+    const pkgSchoolId = pkg.schoolId || teacher?.schoolId;
+    if (store.schools.length > 0 && (!schoolId || pkgSchoolId !== schoolId)) {
+      return res.status(403).json({ error: 'Ulangan harian ini bukan milik sekolah Anda.' });
+    }
+    if (pkgSchoolId && schoolId && pkgSchoolId !== schoolId) {
+      return res.status(403).json({ error: 'Ulangan harian ini bukan milik sekolah Anda.' });
+    }
+
+    if (
+      !studentClass ||
+      !pkg.directShare.targetClasses.some((c) => String(c || '').trim().toLowerCase() === studentClass)
+    ) {
+      return res.status(403).json({ error: 'Kelas Anda tidak termasuk dalam target Ulangan Harian ini.' });
+    }
+
+    if (!inputToken || !timingSafeTokenEqual(inputToken, pkg.directShare.token.trim().toUpperCase())) {
+      return res.status(401).json({ error: 'Token Ulangan Harian salah!' });
+    }
+
+    const school = pkgSchoolId ? store.schools.find((s) => s.id === pkgSchoolId) : undefined;
+    return res.json({
+      ok: true,
+      examId: `daily_${pkg.id}`,
+      packageId: pkg.id,
+      mapel: pkg.title || pkg.mapel,
+      duration: pkg.directShare.duration,
+      camera: school?.highCapacityMode ? false : Boolean(pkg.directShare.camera),
+      pin: pkg.directShare.pin,
+      cbtPath: `/cbt-exam.html?packageId=${encodeURIComponent(pkg.id)}`,
+    });
+  });
+
   app.get('/api/cbt/packages/:id', async (req, res) => {
     const store = await refreshStoreFromRemote();
     const pkg = store.packages.find((p) => p.id === req.params.id && p.status === 'published');
     if (!pkg) {
       return res.status(404).json({ error: 'Paket soal ujian belum dipublish atau tidak ditemukan.' });
+    }
+    if (pkg.publishScope === 'daily_direct' && pkg.directShare && pkg.directShare.active === false) {
+      return res.status(403).json({ error: 'Ulangan harian ini sedang dinonaktifkan oleh guru.' });
     }
 
     // Never leak answer keys, rubrics, or explanations to student exam runner
