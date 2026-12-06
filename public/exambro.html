@@ -511,10 +511,10 @@
                     </span>
                     <span id="admin-teacher-bank-badge" class="text-[11px] font-mono font-bold text-indigo-600">0</span>
                 </button>
-                <button onclick="switchTab('school-teachers')" id="tab-btn-school-teachers" class="sidebar-item justify-between">
+                <button onclick="switchTab('school-settings')" id="tab-btn-school-settings" class="sidebar-item justify-between">
                     <span class="flex items-center gap-3">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                        Guru Sekolah
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                        Setting
                     </span>
                     <span id="admin-pending-teacher-badge" class="hidden-element px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-mono font-black">0</span>
                 </button>
@@ -636,6 +636,35 @@
                                     <button type="button" onclick="saveSpecialSettings()" class="w-full bg-indigo-600 text-white py-4 rounded-2xl font-black text-xs hover:bg-indigo-700 shadow-xl shadow-indigo-100 transition-all uppercase tracking-widest">Update Akses</button>
                                 </div>
                             </div>
+
+                            <!-- MODE KAPASITAS SEKOLAH (NORMAL <=200 VS MASSAL >200 PENGGUNA) -->
+                            <div class="mt-8 pt-6 border-t border-indigo-100">
+                                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                                    <div>
+                                        <div class="flex flex-wrap items-center gap-2.5">
+                                            <h4 class="text-xs font-black text-slate-800 uppercase tracking-wider">Mode Kapasitas Ujian Sekolah</h4>
+                                            <span id="admin-capacity-status-badge" class="px-2.5 py-1 rounded-lg text-[10px] font-black bg-emerald-100 text-emerald-700">MODE NORMAL (&le; 200 PENGGUNA)</span>
+                                        </div>
+                                        <p class="text-[11px] text-slate-500 mt-1 leading-relaxed">Pilih <b>Mode Normal</b> jika peserta hanya puluhan agar Live Camera &amp; Realtime aktif penuh, atau pilih <b>Mode Massal</b> jika peserta &gt;200 bersamaan agar tetap gratis &amp; bebas limit.</p>
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <button type="button" id="btn-cap-normal" onclick="setSchoolCapacityMode(false)" class="text-left p-4 rounded-2xl border-2 border-indigo-600 bg-white shadow-sm transition-all">
+                                        <div class="flex items-center justify-between gap-2 mb-1">
+                                            <span class="text-xs font-black text-slate-900">Mode Normal (&le; 200 Pengguna)</span>
+                                            <span class="text-[10px] font-extrabold text-emerald-600 uppercase">Fitur Penuh</span>
+                                        </div>
+                                        <p class="text-[11px] text-slate-500 leading-snug">Kamera Live, WebRTC, Snapshot Monitoring, dan perintah jarak jauh Realtime aktif normal.</p>
+                                    </button>
+                                    <button type="button" id="btn-cap-mass" onclick="setSchoolCapacityMode(true)" class="text-left p-4 rounded-2xl border-2 border-slate-200 bg-white/80 hover:border-amber-400 transition-all">
+                                        <div class="flex items-center justify-between gap-2 mb-1">
+                                            <span class="text-xs font-black text-slate-900">Mode Massal (&gt; 200 Pengguna)</span>
+                                            <span class="text-[10px] font-extrabold text-amber-600 uppercase">Hemat Koneksi</span>
+                                        </div>
+                                        <p class="text-[11px] text-slate-500 leading-snug">Kamera Live, WebRTC, &amp; Realtime dimatikan otomatis. Kunci layar, anti-split-screen, &amp; PIN Pengawas tetap aktif.</p>
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                         <div class="p-10 bg-white md:w-1/3">
                             <h3 class="font-black text-slate-300 text-[10px] uppercase tracking-[0.3em] mb-6">Status Indicator</h3>
@@ -718,6 +747,13 @@
             </div>
         </div>
     </div>
+                    <div id="monitor-mass-mode-banner" class="hidden-element bg-amber-50 border border-amber-200 rounded-[2rem] p-6 mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div class="space-y-1">
+                            <p class="text-xs font-black text-amber-900 uppercase tracking-wider">Mode Ujian Massal (&gt; 200 Pengguna) Sedang Aktif</p>
+                            <p class="text-xs text-amber-800 leading-relaxed">Live Visual Monitoring, Kamera Siswa, dan koneksi Realtime Supabase otomatis dinonaktifkan untuk sekolah ini agar aman dari batas koneksi gratis saat peserta ratusan hingga ribuan serentak.</p>
+                        </div>
+                        <button type="button" onclick="setSchoolCapacityMode(false)" class="px-5 py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black rounded-xl shrink-0 transition-all">Aktifkan Mode Normal (&le;200 User)</button>
+                    </div>
                     <div id="monitor-grid" class="min-h-[500px]">
                         <!-- Area monitoring -->
                     </div>
@@ -861,7 +897,7 @@
                     <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                         <div>
                             <h2 class="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight">Bank Soal Dipublish Guru</h2>
-                            <p class="text-slate-500 text-xs md:text-sm mt-1">Ambil paket soal yang telah dipublish guru untuk dibagikan sebagai ujian ke siswa.</p>
+                            <p class="text-slate-500 text-xs md:text-sm mt-1">Ambil paket soal yang dipublish guru untuk Ujian Terjadwal yang dikelola Admin (Ulangan Harian guru langsung tayang ke siswa tanpa persetujuan Admin).</p>
                         </div>
                         <div class="flex items-center gap-3 w-full md:w-auto">
                             <input type="text" id="admin-teacher-bank-search" oninput="renderAdminTeacherBank()" placeholder="Cari mapel, guru, kelas..." class="flex-1 md:w-64 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs outline-none focus:border-indigo-500">
@@ -887,46 +923,221 @@
                     <div id="admin-teacher-bank-list" class="grid grid-cols-1 gap-4"></div>
                 </div>
 
-                <!-- SECTION 5: KELOLA GURU SEKOLAH & PERSETUJUAN (KHUSUS ADMIN PENGELOLA SEKOLAH) -->
-                <div id="section-school-teachers" class="hidden-element scale-up space-y-6">
+                <!-- SECTION 5: MENU SETTING (KHUSUS ADMIN PENGELOLA UTAMA DARI ADMIN PEMILIK) -->
+                <div id="section-school-settings" class="hidden-element scale-up space-y-6">
                     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
                         <div>
-                            <h2 class="text-2xl font-black text-slate-900">Kelola Guru &amp; Persetujuan Akun</h2>
-                            <p id="admin-school-teachers-subtitle" class="text-xs text-slate-500 mt-1">Tambahkan guru sekolah Anda atau setujui pendaftaran guru belajar.id yang masuk.</p>
+                            <h2 class="text-2xl font-black text-slate-900">Setting Sekolah &amp; Pengelola</h2>
+                            <p id="admin-school-settings-subtitle" class="text-xs text-slate-500 mt-1">Kelola akun guru, admin pengelola lain, target kelas, koneksi Supabase sekolah, dan panduan lengkap aplikasi.</p>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2.5">
-                            <input type="text" id="admin-teacher-search" oninput="renderAdminSchoolTeachers()" placeholder="Cari nama, email belajar.id, mapel..." class="flex-1 md:w-64 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs outline-none focus:border-indigo-500">
-                            <button type="button" onclick="openAdminTeacherModal()" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all whitespace-nowrap">+ Tambah Guru</button>
-                        </div>
+                        <span class="px-3 py-1.5 rounded-xl bg-indigo-50 border border-indigo-100 text-[11px] font-extrabold text-indigo-700 self-start md:self-auto">
+                            Khusus Admin Utama (Dari Pemilik)
+                        </span>
                     </div>
 
-                    <div id="admin-school-teacher-stats" class="grid grid-cols-1 sm:grid-cols-3 gap-4"></div>
+                    <!-- SUB-NAVIGASI SETTING -->
+                    <div class="flex flex-wrap gap-2 bg-white border border-slate-200 rounded-2xl p-2 shadow-sm">
+                        <button type="button" id="adm-set-tab-teachers" onclick="switchAdminSettingTab('teachers')" class="px-4 py-2.5 rounded-xl text-xs font-extrabold bg-indigo-600 text-white transition-all flex items-center gap-2">
+                            <span>Akun Guru</span>
+                            <span id="admin-setting-pending-count" class="hidden-element px-1.5 py-0.5 rounded-md bg-amber-300 text-amber-950 text-[10px] font-mono font-black">0</span>
+                        </button>
+                        <button type="button" id="adm-set-tab-coadmins" onclick="switchAdminSettingTab('coadmins')" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-all">
+                            Admin Pengelola Lain
+                        </button>
+                        <button type="button" id="adm-set-tab-classes" onclick="switchAdminSettingTab('classes')" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-all">
+                            Target Kelas
+                        </button>
+                        <button type="button" id="adm-set-tab-supabase" onclick="switchAdminSettingTab('supabase')" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-all">
+                            Setting Supabase
+                        </button>
+                        <button type="button" id="adm-set-tab-guide" onclick="switchAdminSettingTab('guide')" class="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-all">
+                            Panduan Lengkap Aplikasi
+                        </button>
+                    </div>
 
-                    <div id="admin-pending-teachers-card" class="hidden-element bg-amber-50/70 border border-amber-200 rounded-2xl p-5 space-y-4">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
+                    <!-- PANEL 1: AKUN GURU & PERSETUJUAN -->
+                    <div id="setting-panel-teachers" class="space-y-6">
+                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
                             <div>
-                                <h3 class="text-sm font-extrabold text-amber-950">Permintaan Pendaftaran Guru Menunggu Persetujuan</h3>
-                                <p class="text-[11px] text-amber-800">Guru baru yang mendaftar mandiri melalui portal sekolah perlu disetujui sebelum dapat login.</p>
+                                <h3 class="text-lg font-extrabold text-slate-900">Kelola Akun Guru &amp; Persetujuan</h3>
+                                <p id="admin-school-teachers-subtitle" class="text-xs text-slate-500 mt-0.5">Tambahkan guru sekolah Anda atau setujui pendaftaran guru belajar.id yang masuk.</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2.5">
+                                <input type="text" id="admin-teacher-search" oninput="renderAdminSchoolTeachers()" placeholder="Cari nama, email belajar.id, mapel..." class="flex-1 md:w-64 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs outline-none focus:border-indigo-500">
+                                <button type="button" onclick="openAdminTeacherModal()" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all whitespace-nowrap">+ Tambah Guru</button>
                             </div>
                         </div>
-                        <div id="admin-pending-teachers-list" class="space-y-2.5"></div>
+
+                        <div id="admin-school-teacher-stats" class="grid grid-cols-1 sm:grid-cols-3 gap-4"></div>
+
+                        <div id="admin-pending-teachers-card" class="hidden-element bg-amber-50/70 border border-amber-200 rounded-2xl p-5 space-y-4">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <h4 class="text-sm font-extrabold text-amber-950">Permintaan Pendaftaran Guru Menunggu Persetujuan</h4>
+                                    <p class="text-[11px] text-amber-800">Guru baru yang mendaftar mandiri melalui portal sekolah perlu disetujui sebelum dapat login.</p>
+                                </div>
+                            </div>
+                            <div id="admin-pending-teachers-list" class="space-y-2.5"></div>
+                        </div>
+
+                        <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse">
+                                    <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                                        <tr>
+                                            <th class="px-5 py-3.5">Nama Guru</th>
+                                            <th class="px-5 py-3.5">Email belajar.id</th>
+                                            <th class="px-5 py-3.5">Mata Pelajaran</th>
+                                            <th class="px-5 py-3.5">Status</th>
+                                            <th class="px-5 py-3.5 text-center">Bank Soal</th>
+                                            <th class="px-5 py-3.5 text-right">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="admin-school-teachers-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+                                </table>
+                            </div>
+                        </div>
                     </div>
 
-                    <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-                        <div class="overflow-x-auto">
-                            <table class="w-full text-left border-collapse">
-                                <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
-                                    <tr>
-                                        <th class="px-5 py-3.5">Nama Guru</th>
-                                        <th class="px-5 py-3.5">Email belajar.id</th>
-                                        <th class="px-5 py-3.5">Mata Pelajaran</th>
-                                        <th class="px-5 py-3.5">Status</th>
-                                        <th class="px-5 py-3.5 text-center">Bank Soal</th>
-                                        <th class="px-5 py-3.5 text-right">Aksi</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="admin-school-teachers-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
-                            </table>
+                    <!-- PANEL 2: ADMIN PENGELOLA LAIN -->
+                    <div id="setting-panel-coadmins" class="hidden-element space-y-6">
+                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                            <div>
+                                <h3 class="text-lg font-extrabold text-slate-900">Akun Admin Pengelola Lain</h3>
+                                <p class="text-xs text-slate-500 mt-0.5">Tambahkan operator atau proktor sekolah dengan akun belajar.id. Admin pengelola lain dapat mengelola ujian, monitoring, dan data siswa, namun <strong>tidak dapat membuka menu Setting</strong>.</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2.5">
+                                <input type="text" id="admin-coadmin-search" oninput="renderAdminCoAdmins()" placeholder="Cari nama atau email..." class="flex-1 md:w-56 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs outline-none focus:border-indigo-500">
+                                <button type="button" onclick="openAdminCoAdminModal()" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all whitespace-nowrap">+ Tambah Admin Pengelola</button>
+                            </div>
+                        </div>
+
+                        <div id="admin-coadmin-stats" class="grid grid-cols-1 sm:grid-cols-3 gap-4"></div>
+
+                        <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse">
+                                    <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                                        <tr>
+                                            <th class="px-5 py-3.5">Nama Admin</th>
+                                            <th class="px-5 py-3.5">Email belajar.id</th>
+                                            <th class="px-5 py-3.5">Hak Akses</th>
+                                            <th class="px-5 py-3.5">Status</th>
+                                            <th class="px-5 py-3.5 text-right">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="admin-coadmins-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- PANEL 3: TARGET KELAS SEKOLAH -->
+                    <div id="setting-panel-classes" class="hidden-element space-y-5">
+                        <div class="bg-white border border-slate-200 rounded-2xl p-6 md:p-8 shadow-sm space-y-4">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div>
+                                    <h3 class="text-lg font-extrabold text-slate-900">Setting Target Kelas Sekolah</h3>
+                                    <p class="text-xs text-slate-500 mt-1 leading-relaxed">Atur daftar kelas resmi yang tersedia di sekolah Anda (misal: <span class="font-mono text-indigo-700">X TKJ 1, X TKJ 2, XI RPL 1, XII AKL 2</span>). Daftar ini otomatis digunakan pada konfigurasi Ujian Admin, filter Monitoring, dan form pembuatan soal Guru.</p>
+                                </div>
+                                <button type="button" onclick="pullClassesFromStudents()" class="px-4 py-2.5 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 text-indigo-700 rounded-xl text-xs font-extrabold shrink-0">Ambil Dari Data Siswa</button>
+                            </div>
+                            <textarea id="admin-school-classes-input" rows="3" oninput="renderAdminSchoolClassesPreview()" class="w-full bg-slate-50 p-4 rounded-2xl border border-slate-200 font-semibold text-slate-800 outline-none focus:ring-2 ring-indigo-400 text-xs" placeholder="Contoh: X.1, X.2, X.3, XI TKJ 1, XII RPL 1 (pisahkan dengan koma atau baris baru)"></textarea>
+                            <div>
+                                <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Pratinjau Daftar Kelas Aktif:</p>
+                                <div id="admin-school-classes-preview" class="flex flex-wrap gap-1.5 p-3.5 bg-slate-50 rounded-xl border border-slate-200"></div>
+                            </div>
+                            <div class="flex justify-end">
+                                <button type="button" id="btn-save-school-classes" onclick="saveAdminSchoolClasses()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-xl font-black text-xs uppercase tracking-wider shadow-lg shadow-indigo-100 transition-all">Simpan Target Kelas</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- PANEL 4: SETTING SUPABASE SEKOLAH -->
+                    <div id="setting-panel-supabase" class="hidden-element space-y-5">
+                        <div class="bg-white border border-slate-200 rounded-2xl p-6 md:p-8 shadow-sm space-y-5">
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                    <h3 class="text-lg font-extrabold text-slate-900">Setting Database Supabase Sekolah</h3>
+                                    <p class="text-xs text-slate-500 mt-1">Gunakan project Supabase milik sekolah sendiri untuk menyimpan data siswa, paket ujian, monitoring live, dan konfigurasi.</p>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span id="admin-supabase-status" class="text-xs font-bold text-slate-500"></span>
+                                    <button type="button" onclick="fillAdminDefaultSupabase()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold">Pakai Default</button>
+                                    <button type="button" onclick="testAdminSchoolSupabase()" class="px-3 py-2 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-700 rounded-xl text-xs font-bold">Tes Koneksi</button>
+                                </div>
+                            </div>
+
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1.5">Supabase Project URL *</label>
+                                    <input type="url" id="admin-supabase-url" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-mono text-xs outline-none focus:border-indigo-500" placeholder="https://xxxx.supabase.co">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1.5">Supabase Anon Public Key *</label>
+                                    <textarea id="admin-supabase-key" rows="3" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl font-mono text-xs outline-none focus:border-indigo-500" placeholder="eyJhbGciOi..."></textarea>
+                                    <p class="text-[11px] text-amber-700 mt-1.5 font-medium">Gunakan kunci publik <code>anon / public</code> dari Supabase Project Settings &rarr; API. Jangan masukkan kunci rahasia <code>service_role</code>.</p>
+                                </div>
+                            </div>
+
+                            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs text-slate-600 space-y-1.5">
+                                <p class="font-bold text-slate-800">Tabel Wajib di Supabase Sekolah:</p>
+                                <p>Pastikan project Supabase memiliki tabel: <code class="px-1.5 py-0.5 bg-white border border-slate-200 rounded">users</code>, <code class="px-1.5 py-0.5 bg-white border border-slate-200 rounded">exams</code>, <code class="px-1.5 py-0.5 bg-white border border-slate-200 rounded">live</code>, <code class="px-1.5 py-0.5 bg-white border border-slate-200 rounded">settings</code>, dan <code class="px-1.5 py-0.5 bg-white border border-slate-200 rounded">app_config</code>.</p>
+                            </div>
+
+                            <div class="flex justify-end">
+                                <button type="button" id="btn-save-admin-supabase" onclick="saveAdminSchoolSupabase()" class="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black uppercase tracking-wider rounded-xl shadow-lg shadow-indigo-100 transition-all">Simpan Setting Supabase</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- PANEL 5: PANDUAN PENGGUNAAN LENGKAP APLIKASI -->
+                    <div id="setting-panel-guide" class="hidden-element space-y-5">
+                        <div class="bg-white border border-slate-200 rounded-2xl p-6 md:p-8 shadow-sm space-y-6">
+                            <div class="border-b border-slate-100 pb-4">
+                                <h3 class="text-xl font-black text-slate-900">Panduan Penggunaan Lengkap PRIDA EXAMBRO</h3>
+                                <p class="text-xs text-slate-500 mt-1">Alur kerja lengkap untuk Admin Pengelola Utama, Admin Pengelola Lain (Proktor/Operator), Guru Mapel, dan Siswa.</p>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div class="p-5 rounded-2xl bg-indigo-50/60 border border-indigo-100 space-y-2">
+                                    <p class="text-xs font-black text-indigo-700 uppercase tracking-wider">1. Peran &amp; Hak Akses</p>
+                                    <ul class="text-xs text-slate-700 space-y-1.5 list-disc pl-4 leading-relaxed">
+                                        <li><strong>Admin Pemilik (Super Admin):</strong> Mendaftarkan sekolah, NPSN, dan menunjuk <strong>Admin Pengelola Utama</strong> per sekolah.</li>
+                                        <li><strong>Admin Pengelola Utama:</strong> Memiliki akses penuh termasuk menu <strong>Setting</strong> (tambah/setujui guru, tambah admin pengelola lain, target kelas, dan setting Supabase).</li>
+                                        <li><strong>Admin Pengelola Lain:</strong> Membantu mengelola paket ujian, monitoring live, dan database siswa, tetapi <strong>tidak bisa membuka menu Setting</strong>.</li>
+                                        <li><strong>Guru (belajar.id):</strong> Membuat soal AI/Word/manual, membagikan Ulangan Harian langsung ke siswa, atau mengirim soal ke Admin untuk Ujian Terjadwal.</li>
+                                    </ul>
+                                </div>
+
+                                <div class="p-5 rounded-2xl bg-emerald-50/60 border border-emerald-100 space-y-2">
+                                    <p class="text-xs font-black text-emerald-700 uppercase tracking-wider">2. Persiapan Awal Sekolah</p>
+                                    <ol class="text-xs text-slate-700 space-y-1.5 list-decimal pl-4 leading-relaxed">
+                                        <li>Buka <strong>Setting &rarr; Setting Supabase</strong> dan pastikan koneksi database Supabase sekolah berstatus <em>Terhubung</em>.</li>
+                                        <li>Buka <strong>Setting &rarr; Target Kelas</strong> lalu isi seluruh daftar kelas sekolah (atau klik <em>Ambil Dari Data Siswa</em> jika siswa sudah diimpor).</li>
+                                        <li>Buka menu <strong>Database Siswa</strong> dan masukkan link Google Sheet CSV untuk menyinkronkan data NIS, Nama, Kelas, dan Password siswa.</li>
+                                        <li>Buka <strong>Setting &rarr; Akun Guru</strong> untuk menambahkan guru langsung atau menyetujui pendaftaran guru baru.</li>
+                                    </ol>
+                                </div>
+
+                                <div class="p-5 rounded-2xl bg-amber-50/60 border border-amber-100 space-y-2">
+                                    <p class="text-xs font-black text-amber-800 uppercase tracking-wider">3. Ulangan Harian vs Ujian Terjadwal</p>
+                                    <ul class="text-xs text-slate-700 space-y-1.5 list-disc pl-4 leading-relaxed">
+                                        <li><strong>Ulangan Harian (Langsung oleh Guru):</strong> Di dashboard guru, pilih <em>Bagikan Langsung (Ulangan Harian)</em>, tentukan target kelas, tanggal, durasi, token, dan PIN. Soal langsung tampil di akun siswa tanpa perlu persetujuan Admin.</li>
+                                        <li><strong>Ujian Terjadwal (Dikelola Admin):</strong> Guru menekan <em>Publish ke Admin (Ujian Terjadwal)</em>. Admin mengambil paket soal tersebut dari menu <strong>Soal Guru (Publish)</strong>, lalu mengatur jadwal, token serentak, dan kelas peserta.</li>
+                                        <li><strong>Penilaian &amp; Umpan Balik:</strong> Jawaban PG dikoreksi otomatis; soal Esay dapat dikoreksi guru (manual atau bantuan AI) di tab <em>Penilaian &amp; Umpan Balik</em> dan hasilnya langsung terlihat siswa.</li>
+                                    </ul>
+                                </div>
+
+                                <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                                    <p class="text-xs font-black text-slate-800 uppercase tracking-wider">4. Mode Kapasitas &amp; Keamanan Android</p>
+                                    <ul class="text-xs text-slate-700 space-y-1.5 list-disc pl-4 leading-relaxed">
+                                        <li><strong>Mode Normal (&le; 200 Peserta):</strong> Kamera pengawas, WebRTC video, snapshot pelanggaran, dan Live Monitoring aktif penuh.</li>
+                                        <li><strong>Mode Massal (&gt; 200 Peserta):</strong> Atur di <em>Manajemen Ujian &rarr; Mode Kapasitas Ujian Sekolah</em> untuk mematikan kamera live &amp; realtime agar tetap ringan dan bebas limit kuota gratis.</li>
+                                        <li><strong>Kunci Penyematan Layar (App Pinning):</strong> Pada APK Android, siswa <strong>wajib menekan "Mengerti / Sematkan"</strong>. Jika siswa menekan <strong>"Lain kali"</strong> atau menonaktifkan App Pinning, akses ke soal otomatis ditolak. Melepas sematan di tengah ujian langsung mengunci layar soal hingga dibuka dengan PIN Pengawas.</li>
+                                    </ul>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -946,7 +1157,7 @@
         </div>
     </div>
 
-    <!-- MODAL CRUD GURU SEKOLAH (ADMIN PENGELOLA) -->
+    <!-- MODAL CRUD GURU SEKOLAH (ADMIN PENGELOLA UTAMA) -->
     <div id="modal-admin-teacher" class="hidden-element fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[99999] flex items-center justify-center p-4">
         <div class="bg-white w-full max-w-md rounded-2xl p-6 shadow-2xl border border-slate-200">
             <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
@@ -985,6 +1196,42 @@
             <div class="flex justify-end gap-2.5 mt-6">
                 <button type="button" onclick="closeModal('modal-admin-teacher')" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold hover:bg-slate-200">Batal</button>
                 <button type="button" id="btn-admin-save-teacher" onclick="saveAdminTeacher()" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700">Simpan Guru</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL CRUD ADMIN PENGELOLA LAIN (KHUSUS ADMIN UTAMA) -->
+    <div id="modal-admin-coadmin" class="hidden-element fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[99999] flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-2xl p-6 shadow-2xl border border-slate-200">
+            <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+                <h3 id="modal-admin-coadmin-title" class="text-lg font-extrabold text-slate-900">Tambah Admin Pengelola Lain</h3>
+                <button type="button" onclick="closeModal('modal-admin-coadmin')" class="text-xs font-bold text-slate-400 hover:text-slate-700">Tutup</button>
+            </div>
+            <input type="hidden" id="admin-coadmin-edit-id">
+            <div class="space-y-3.5">
+                <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-[11px] text-amber-900">
+                    Akun ini dapat mengelola ujian, monitoring, dan data siswa, namun <strong>tidak memiliki akses ke menu Setting</strong>.
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Nama Lengkap Operator / Proktor</label>
+                    <input type="text" id="admin-coadmin-name" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500" placeholder="Contoh: Proktor Lab Komputer">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Email Akun belajar.id</label>
+                    <input type="email" id="admin-coadmin-email" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500" placeholder="nama@guru.smk.belajar.id">
+                </div>
+                <div>
+                    <label id="admin-coadmin-pwd-label" class="block text-[11px] font-bold text-slate-600 mb-1">Password Login (Min. 6 karakter)</label>
+                    <input type="password" id="admin-coadmin-pwd" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500" placeholder="Minimal 6 karakter">
+                </div>
+                <label class="flex items-center gap-2.5 pt-1 cursor-pointer">
+                    <input type="checkbox" id="admin-coadmin-active" checked class="w-4 h-4 accent-indigo-600">
+                    <span class="text-xs font-semibold text-slate-700">Akun admin aktif</span>
+                </label>
+            </div>
+            <div class="flex justify-end gap-2.5 mt-6">
+                <button type="button" onclick="closeModal('modal-admin-coadmin')" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold hover:bg-slate-200">Batal</button>
+                <button type="button" id="btn-admin-save-coadmin" onclick="saveAdminCoAdmin()" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700">Simpan Admin</button>
             </div>
         </div>
     </div>
@@ -1063,7 +1310,7 @@
                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
                             <div>
                                 <label class="block text-xs font-semibold text-slate-700 mb-1.5">Pilih Kelas</label>
-                                <select id="t-ai-kelas" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none focus:border-indigo-500">
+                                <select id="t-ai-kelas" onchange="onTeacherKelasChange()" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm outline-none focus:border-indigo-500">
                                     <option value="X">Kelas X (SMA/SMK)</option>
                                     <option value="XI">Kelas XI (SMA/SMK)</option>
                                     <option value="XII">Kelas XII (SMA/SMK)</option>
@@ -1071,7 +1318,11 @@
                                     <option value="VIII">Kelas VIII (SMP)</option>
                                     <option value="IX">Kelas IX (SMP)</option>
                                     <option value="VI">Kelas VI (SD)</option>
+                                    <option value="__CUSTOM__">Kelas Lainnya...</option>
                                 </select>
+                                <div id="t-ai-kelas-custom-box" class="hidden-element mt-2">
+                                    <input type="text" id="t-ai-kelas-custom" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs" placeholder="Tulis nama kelas (misal: XI TKJ 1)">
+                                </div>
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-slate-700 mb-1.5">Pilih Mapel</label>
@@ -1241,9 +1492,10 @@
                             </div>
                         </div>
 
-                        <div id="t-draft-actions-bar" class="hidden-element pt-4 border-t border-slate-100 flex flex-wrap items-center justify-end gap-3">
-                            <button type="button" onclick="saveTeacherPackage(false)" class="px-5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 text-xs font-bold rounded-lg transition-colors">Simpan Draft</button>
-                            <button type="button" onclick="saveTeacherPackage(true)" class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition-colors">Publish Soal</button>
+                        <div id="t-draft-actions-bar" class="hidden-element pt-4 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2.5">
+                            <button type="button" onclick="saveTeacherPackage(false)" class="px-4 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 text-xs font-bold rounded-lg transition-colors">Simpan Draft</button>
+                            <button type="button" onclick="openTeacherDailyShareFromEditor()" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg transition-colors">Bagikan Langsung (Ulangan Harian)</button>
+                            <button type="button" onclick="saveTeacherPackage(true)" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition-colors">Publish ke Admin (Ujian Terjadwal)</button>
                         </div>
                     </div>
 
@@ -1254,7 +1506,8 @@
                             <div class="flex flex-wrap items-center gap-2.5">
                                 <select id="t-pkg-filter-status" onchange="renderTeacherPackagesList()" class="px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold">
                                     <option value="all">Semua Status</option>
-                                    <option value="published">Published</option>
+                                    <option value="daily_direct">Ulangan Harian (Langsung)</option>
+                                    <option value="published">Publish Admin (Terjadwal)</option>
                                     <option value="draft">Draft</option>
                                 </select>
                                 <input type="text" id="t-pkg-search" oninput="renderTeacherPackagesList()" placeholder="Cari paket soal..." class="px-3.5 py-2 bg-white border border-slate-200 rounded-lg text-xs outline-none focus:border-indigo-500">
@@ -1398,6 +1651,78 @@
                 </section>
             </div>
         </main>
+    </div>
+
+    <!-- MODAL BAGIKAN ULANGAN HARIAN LANGSUNG KE SISWA (GURU TANPA PERSETUJUAN ADMIN) -->
+    <div id="modal-teacher-daily-share" class="hidden-element fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[99999] flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-2xl rounded-2xl p-6 shadow-2xl border border-slate-200 max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100 shrink-0">
+                <div>
+                    <h3 class="text-lg font-extrabold text-slate-900">Bagikan Langsung — Ulangan Harian</h3>
+                    <p id="t-daily-pkg-title-label" class="text-xs font-semibold text-indigo-700 mt-0.5">Paket Soal</p>
+                </div>
+                <button type="button" onclick="closeModal('modal-teacher-daily-share')" class="text-xs font-bold text-slate-400 hover:text-slate-700">Tutup</button>
+            </div>
+            <input type="hidden" id="t-daily-pkg-id">
+            <div class="flex-1 overflow-y-auto pr-1 space-y-4">
+                <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3 text-[11px] text-indigo-900 font-medium">
+                    Ulangan Harian ini langsung tampil di dashboard siswa kelas yang dipilih <strong>tanpa perlu persetujuan Admin</strong>.
+                </div>
+
+                <div class="space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <label class="text-[11px] font-bold text-slate-700 uppercase">Target Kelas Siswa (Multiselect) *</label>
+                        <div class="flex items-center gap-2 text-[11px] font-bold">
+                            <button type="button" onclick="toggleDailyClassSelection(true)" class="text-indigo-600 hover:underline">Pilih Semua</button>
+                            <span class="text-slate-300">|</span>
+                            <button type="button" onclick="toggleDailyClassSelection(false)" class="text-slate-500 hover:underline">Kosongkan</button>
+                        </div>
+                    </div>
+                    <div id="t-daily-class-container" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 bg-slate-50 p-3.5 rounded-xl border border-slate-200 max-h-44 overflow-y-auto"></div>
+                    <div class="flex items-center gap-2">
+                        <input type="text" id="t-daily-custom-class" class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-indigo-500" placeholder="Tambah kelas manual (misal: XI TKJ 1)...">
+                        <button type="button" onclick="addCustomDailyClassOption()" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-xl shrink-0">+ Tambah Kelas</button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Tanggal Ulangan</label>
+                        <input type="date" id="t-daily-date" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Durasi (Menit)</label>
+                        <input type="number" id="t-daily-duration" min="5" max="300" value="60" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-bold outline-none focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Token Masuk Siswa *</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="t-daily-token" maxlength="16" class="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-black uppercase text-indigo-700 outline-none focus:border-indigo-500" placeholder="UH2026">
+                            <button type="button" onclick="randomizeDailyShareToken()" class="px-3 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold rounded-xl shrink-0">Acak</button>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">PIN Pengawas / Guru *</label>
+                        <input type="text" id="t-daily-pin" maxlength="16" value="1234" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-bold text-amber-700 outline-none focus:border-indigo-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <label class="flex items-center gap-2.5 p-3 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer">
+                        <input type="checkbox" id="t-daily-active" checked class="w-4 h-4 accent-indigo-600">
+                        <span class="text-xs font-bold text-slate-800">Langsung Aktif untuk Siswa</span>
+                    </label>
+                    <label class="flex items-center gap-2.5 p-3 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer">
+                        <input type="checkbox" id="t-daily-camera" class="w-4 h-4 accent-indigo-600">
+                        <span class="text-xs font-bold text-slate-800">Wajib Kamera Pengawas</span>
+                    </label>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2.5 mt-5 pt-3 border-t border-slate-100 shrink-0">
+                <button type="button" onclick="closeModal('modal-teacher-daily-share')" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold hover:bg-slate-200">Batal</button>
+                <button type="button" id="btn-submit-daily-share" onclick="submitTeacherDailyShare()" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700">Bagikan ke Siswa Sekarang</button>
+            </div>
+        </div>
     </div>
 
     <!-- SUPER ADMIN (ADMIN PEMILIK) DASHBOARD -->
@@ -1912,6 +2237,22 @@
                     </div>
                 </div>
 
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2">
+                    <label class="block text-[11px] font-bold text-slate-700">Daftar Target Kelas Sekolah (Opsional)</label>
+                    <textarea id="sa-school-target-classes" rows="2" class="w-full px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs outline-none focus:border-indigo-500" placeholder="Contoh: X.1, X.2, XI TKJ 1, XII RPL 1 (pisahkan koma atau baris baru)"></textarea>
+                    <p class="text-[10px] text-slate-500">Admin Pengelola sekolah juga dapat mengubah daftar kelas ini langsung dari dashboard mereka.</p>
+                </div>
+
+                <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-4 space-y-1.5">
+                    <label class="flex items-start gap-2.5 cursor-pointer">
+                        <input type="checkbox" id="sa-school-high-capacity" class="w-4 h-4 mt-0.5 accent-amber-600 shrink-0">
+                        <span>
+                            <span class="block text-xs font-extrabold text-slate-900">Mode Ujian Massal (&gt; 200 Pengguna Bersamaan)</span>
+                            <span class="block text-[11px] text-slate-600 mt-0.5">Nonaktifkan Kamera Live, WebRTC, &amp; Realtime Monitoring untuk sekolah ini agar lancar &amp; hemat kuota gratis saat ujian besar. Jika peserta hanya puluhan, biarkan tidak dicentang.</span>
+                        </span>
+                    </label>
+                </div>
+
                 <label class="flex items-center gap-2.5 pt-1 cursor-pointer">
                     <input type="checkbox" id="sa-school-active" checked class="w-4 h-4 accent-indigo-600">
                     <span class="text-xs font-semibold text-slate-700">Portal sekolah aktif (dapat diakses siswa, guru, dan admin pengelola)</span>
@@ -2118,8 +2459,19 @@
                     <input type="text" id="ex-mapel" class="w-full bg-slate-50 p-5 rounded-[1.8rem] outline-none font-bold text-slate-700 border-2 border-transparent focus:border-indigo-500 transition-all">
                 </div>
                 <div class="col-span-2 space-y-2">
-                    <label class="text-[10px] font-black uppercase text-indigo-400 ml-4 tracking-widest">Target Kelas (Multiselect)</label>
+                    <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+                        <label class="text-[10px] font-black uppercase text-indigo-400 tracking-widest">Target Kelas (Multiselect)</label>
+                        <div class="flex items-center gap-2 text-[10px] font-black uppercase">
+                            <button type="button" onclick="toggleExamModalClasses(true)" class="text-indigo-600 hover:underline">Pilih Semua</button>
+                            <span class="text-slate-300">|</span>
+                            <button type="button" onclick="toggleExamModalClasses(false)" class="text-slate-400 hover:underline">Kosongkan</button>
+                        </div>
+                    </div>
                     <div id="class-checkbox-container" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3 bg-slate-50 p-6 rounded-[1.8rem] border-2 border-slate-100 max-h-48 overflow-y-auto"></div>
+                    <div class="flex items-center gap-2 pt-1">
+                        <input type="text" id="quick-add-exam-class" class="flex-1 bg-slate-50 px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 outline-none focus:border-indigo-500" placeholder="Tambah kelas baru langsung (misal: XII TKJ 1)...">
+                        <button type="button" onclick="quickAddExamClassOption()" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-[10px] font-black uppercase tracking-wider shrink-0">+ Tambah Kelas</button>
+                    </div>
                 </div>
                 <div class="space-y-2">
                     <label class="text-[10px] font-black uppercase text-indigo-400 ml-4 tracking-widest">Tanggal Pelaksanaan</label>
@@ -2197,12 +2549,102 @@ let db = supabaseClient;
 let publicData = createCollectionWrapper(db);
 const appId = 'exambro-system-2026';
 let isMonitorChannelSubscribed = false;
-let monitorChannel = db.channel('exam-monitoring', { config: { broadcast: { self: false, ack: false } } });
-monitorChannel.subscribe((status) => {
-    isMonitorChannelSubscribed = (status === 'SUBSCRIBED');
-});
+let monitorChannel = null;
+let monitorCommandListenersBound = false;
 window.__ACTIVE_SCHOOL__ = null;
 window.__REQUIRES_NPSN__ = false;
+
+function isMassCapacityMode() {
+    if (window.__ACTIVE_SCHOOL__ && typeof window.__ACTIVE_SCHOOL__.highCapacityMode === 'boolean') {
+        return window.__ACTIVE_SCHOOL__.highCapacityMode;
+    }
+    return Boolean(typeof specialSettings !== 'undefined' && specialSettings && specialSettings.highCapacityMode);
+}
+
+function teardownMonitorChannel() {
+    isMonitorChannelSubscribed = false;
+    monitorCommandListenersBound = false;
+    if (typeof studentRtcListenersBound !== 'undefined') studentRtcListenersBound = false;
+    if (typeof adminRtcListenersBound !== 'undefined') adminRtcListenersBound = false;
+    if (typeof studentUnlockPollTimer !== 'undefined' && studentUnlockPollTimer) {
+        clearInterval(studentUnlockPollTimer);
+        studentUnlockPollTimer = null;
+    }
+    try { if (monitorChannel && supabaseClient) supabaseClient.removeChannel(monitorChannel); } catch {}
+    try { if (typeof currentClassChannel !== 'undefined' && currentClassChannel && supabaseClient) supabaseClient.removeChannel(currentClassChannel); } catch {}
+    monitorChannel = null;
+    if (typeof currentClassChannel !== 'undefined') currentClassChannel = null;
+}
+
+function ensureMonitorChannelSubscribed() {
+    if (isMassCapacityMode()) {
+        teardownMonitorChannel();
+        return null;
+    }
+    if (!monitorChannel) {
+        monitorChannel = db.channel('exam-monitoring', { config: { broadcast: { self: false, ack: false } } });
+        monitorChannel.subscribe((status) => {
+            isMonitorChannelSubscribed = (status === 'SUBSCRIBED');
+        });
+    }
+    return monitorChannel;
+}
+
+function safeMonitorSend(event, payload) {
+    if (isMassCapacityMode()) return false;
+    if (!monitorChannel || !isMonitorChannelSubscribed) return false;
+    try {
+        monitorChannel.send({ type: 'broadcast', event, payload });
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+function renderCapacityModeUI() {
+    const mass = isMassCapacityMode();
+    const badge = document.getElementById('admin-capacity-status-badge');
+    const btnNormal = document.getElementById('btn-cap-normal');
+    const btnMass = document.getElementById('btn-cap-mass');
+    const monitorBanner = document.getElementById('monitor-mass-mode-banner');
+
+    if (badge) {
+        badge.textContent = mass ? 'MODE MASSAL (> 200 PENGGUNA)' : 'MODE NORMAL (<= 200 PENGGUNA)';
+        badge.className = mass
+            ? 'px-2.5 py-1 rounded-lg text-[10px] font-black bg-amber-100 text-amber-800'
+            : 'px-2.5 py-1 rounded-lg text-[10px] font-black bg-emerald-100 text-emerald-700';
+    }
+    if (btnNormal) {
+        btnNormal.className = !mass
+            ? 'text-left p-4 rounded-2xl border-2 border-indigo-600 bg-white shadow-sm transition-all'
+            : 'text-left p-4 rounded-2xl border-2 border-slate-200 bg-white/80 hover:border-indigo-400 transition-all';
+    }
+    if (btnMass) {
+        btnMass.className = mass
+            ? 'text-left p-4 rounded-2xl border-2 border-amber-500 bg-amber-50/60 shadow-sm transition-all'
+            : 'text-left p-4 rounded-2xl border-2 border-slate-200 bg-white/80 hover:border-amber-400 transition-all';
+    }
+    if (monitorBanner) {
+        monitorBanner.classList.toggle('hidden-element', !mass);
+    }
+}
+
+function syncCapacityModeRuntime() {
+    renderCapacityModeUI();
+    if (isMassCapacityMode()) {
+        teardownMonitorChannel();
+        if (typeof adminMonitorInterval !== 'undefined' && adminMonitorInterval) {
+            clearInterval(adminMonitorInterval);
+            adminMonitorInterval = null;
+        }
+    } else if (user) {
+        ensureMonitorChannelSubscribed();
+        if (typeof currentRole !== 'undefined' && currentRole === 'student' && typeof listenForAdminCommands === 'function') {
+            listenForAdminCommands();
+        }
+    }
+}
+window.syncCapacityModeRuntime = syncCapacityModeRuntime;
 
 function getSchoolApiOrigin() {
     const host = String(window.location.hostname || '').toLowerCase();
@@ -2216,19 +2658,17 @@ window.applySchoolSupabaseContext = function (schoolObj) {
     const nextUrl = (schoolObj && schoolObj.supabaseUrl) ? String(schoolObj.supabaseUrl).trim() : (localStorage.getItem("prida_supabase_url") || DEFAULT_SUPABASE_URL);
     const nextKey = (schoolObj && schoolObj.supabaseAnonKey) ? String(schoolObj.supabaseAnonKey).trim() : (localStorage.getItem("prida_supabase_anon_key") || DEFAULT_SUPABASE_ANON_KEY);
     if (!nextUrl || !nextKey) return false;
-    if (nextUrl === SUPABASE_URL && nextKey === SUPABASE_ANON_KEY) return false;
-    try { if (monitorChannel && supabaseClient) supabaseClient.removeChannel(monitorChannel); } catch {}
-    try { if (currentClassChannel && supabaseClient) supabaseClient.removeChannel(currentClassChannel); currentClassChannel = null; } catch {}
+    if (nextUrl === SUPABASE_URL && nextKey === SUPABASE_ANON_KEY) {
+        syncCapacityModeRuntime();
+        return false;
+    }
+    teardownMonitorChannel();
     SUPABASE_URL = nextUrl;
     SUPABASE_ANON_KEY = nextKey;
     supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
     db = supabaseClient;
     publicData = createCollectionWrapper(db);
-    isMonitorChannelSubscribed = false;
-    monitorChannel = db.channel('exam-monitoring', { config: { broadcast: { self: false, ack: false } } });
-    monitorChannel.subscribe((status) => {
-        isMonitorChannelSubscribed = (status === 'SUBSCRIBED');
-    });
+    syncCapacityModeRuntime();
     return true;
 };
 
@@ -2301,6 +2741,7 @@ function applyVerifiedSchoolGate(schoolObj) {
             npsnWrap?.classList.add('hidden-element');
             authFormsWrap?.classList.remove('hidden-element');
         }
+        syncCapacityModeRuntime();
     }
 }
 
@@ -2613,7 +3054,7 @@ let initialWidth = 0;
 let initialHeight = 0;
 let monitorInterval = null;
 let currentRole = 'student';
-let specialSettings = { pin: "1234", duration: 60, finishButtonMinutes: 30 };
+let specialSettings = { pin: "1234", duration: 60, finishButtonMinutes: 30, highCapacityMode: false, targetClasses: [] };
 let studentSnapshotInterval = null;
 const RTC_CONFIG = {
     iceServers: [
@@ -2809,8 +3250,9 @@ async function logout() {
     const ok = await showConfirm("Yakin ingin keluar dari Akun Dashboard?", "Keluar Sistem");
     if (!ok) return;
     try {
-        if (user && user.id) await db.from('live').delete().eq('id', user.id);
+        if (user && user.id && !isMassCapacityMode()) await db.from('live').delete().eq('id', user.id);
         cleanupStudentPeer();
+        teardownMonitorChannel();
     } catch (e) { console.log("Clean up skip"); }
     localStorage.removeItem('exambro_session');
     location.reload();
@@ -2831,13 +3273,18 @@ function setRole(r) {
 }
 
 window.enterAdminManagerDashboard = function (adminUser, token, schoolObj) {
+    const canAccessSettings = Boolean(
+        adminUser && adminUser.canAccessSettings !== false && adminUser.createdByRole !== 'admin'
+    );
+    window.adminCanAccessSettings = canAccessSettings;
     user = {
         id: adminUser?.id || 'admin',
         nama: adminUser?.name || 'Admin Pengelola',
         email: adminUser?.email || '',
         schoolId: adminUser?.schoolId || schoolObj?.id || '',
         schoolName: adminUser?.schoolName || schoolObj?.name || '',
-        schoolSlug: adminUser?.schoolSlug || schoolObj?.slug || ''
+        schoolSlug: adminUser?.schoolSlug || schoolObj?.slug || '',
+        canAccessSettings
     };
     currentRole = 'admin';
     if (typeof window.setAdminServerToken === 'function') {
@@ -2850,9 +3297,14 @@ window.enterAdminManagerDashboard = function (adminUser, token, schoolObj) {
     const roleEl = document.getElementById('admin-header-role');
     const sidebarSchoolEl = document.getElementById('admin-sidebar-school-name');
     const copyPortalBtn = document.getElementById('admin-copy-portal-link-btn');
+    const settingTabBtn = document.getElementById('tab-btn-school-settings');
+    if (settingTabBtn) {
+        settingTabBtn.classList.toggle('hidden-element', !canAccessSettings);
+    }
     if (nameEl) nameEl.textContent = user.nama;
     if (roleEl) {
-        const parts = [user.email, user.schoolName || 'Admin Pengelola'].filter(Boolean);
+        const tierLabel = canAccessSettings ? 'Admin Utama' : 'Admin Pengelola Lain';
+        const parts = [user.email, user.schoolName || 'Admin Pengelola', tierLabel].filter(Boolean);
         roleEl.textContent = parts.join(' · ');
     }
     if (sidebarSchoolEl) {
@@ -2868,9 +3320,12 @@ window.enterAdminManagerDashboard = function (adminUser, token, schoolObj) {
     syncAdminData();
     loadSheetConfig();
     syncSpecialSettings();
-    initAdminPeer();
-    startMonitorFeed();
-    if (typeof window.loadAdminSchoolTeachers === 'function') {
+    syncCapacityModeRuntime();
+    if (!isMassCapacityMode()) {
+        initAdminPeer();
+        startMonitorFeed();
+    }
+    if (canAccessSettings && typeof window.loadAdminSchoolTeachers === 'function') {
         window.loadAdminSchoolTeachers();
     }
 };
@@ -2892,24 +3347,164 @@ document.getElementById('select-kelas').addEventListener('change', async functio
     } catch (error) {console.error("Gagal memuat nama:", error); selectNama.innerHTML = '<option value="">Gagal memuat data</option>'; }
 });
 
-async function renderClassCheckboxes(selectedClasses = []) {
-    const container = document.getElementById('class-checkbox-container');    
-    try { const snap = await publicData.collection('users').get(), kelasSet = new Set(); snap.forEach(doc => { if (doc.data()?.kelas) kelasSet.add(doc.data().kelas); });
-        if (kelasSet.size === 0) {
-            ['X.1','X.2','X.3','XI.1','XI.2','XI.3','XII.1','XII.2','XII.3'].forEach(k => kelasSet.add(k));
-        }
-        const daftarKelas = Array.from(kelasSet).sort();
-        container.innerHTML = ''; daftarKelas.forEach(kelas => { const isChecked = selectedClasses.includes(kelas) ? 'checked' : '';
-            container.innerHTML += `<label class="flex items-center space-x-1.5 p-1.5 hover:bg-white rounded-xl cursor-pointer transition-all"><input type="checkbox" name="target-kelas" value="${escapeHtml(kelas)}" ${isChecked} class="w-3.5 h-3.5 accent-blue-600"><span class="text-[10px] font-bold text-slate-700">${escapeHtml(kelas)}</span></label>`;
-        });
-    } catch (e) {
-        const fallback = ['X.1','X.2','X.3','XI.1','XI.2','XI.3','XII.1','XII.2','XII.3'];
-        container.innerHTML = '';
-        fallback.forEach(kelas => {
-            const isChecked = selectedClasses.includes(kelas) ? 'checked' : '';
-            container.innerHTML += `<label class="flex items-center space-x-1.5 p-1.5 hover:bg-white rounded-xl cursor-pointer transition-all"><input type="checkbox" name="target-kelas" value="${escapeHtml(kelas)}" ${isChecked} class="w-3.5 h-3.5 accent-blue-600"><span class="text-[10px] font-bold text-slate-700">${escapeHtml(kelas)}</span></label>`;
-        });
+function parseClassListInput(raw) {
+    const arr = Array.isArray(raw) ? raw : String(raw || '').split(/[\n,;]+/);
+    const seen = new Set();
+    const out = [];
+    arr.forEach(item => {
+        const clean = String(item || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+        if (!clean) return;
+        const key = clean.toLowerCase();
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push(clean);
+    });
+    return out;
+}
+
+function getSchoolConfiguredClasses() {
+    const fromSchool = Array.isArray(window.__ACTIVE_SCHOOL__?.targetClasses) ? window.__ACTIVE_SCHOOL__.targetClasses : [];
+    const fromSettings = Array.isArray(specialSettings?.targetClasses) ? specialSettings.targetClasses : [];
+    const merged = parseClassListInput([...fromSchool, ...fromSettings]);
+    return merged;
+}
+window.getSchoolConfiguredClasses = getSchoolConfiguredClasses;
+
+function renderAdminSchoolClassesPreview() {
+    const input = document.getElementById('admin-school-classes-input');
+    const preview = document.getElementById('admin-school-classes-preview');
+    if (!input || !preview) return;
+    const list = parseClassListInput(input.value);
+    if (list.length === 0) {
+        preview.innerHTML = '<span class="text-[11px] text-slate-400 italic">Belum ada kelas diatur (akan memakai kelas dari database siswa atau bawaan).</span>';
+        return;
     }
+    preview.innerHTML = list.map(cls => `<span class="px-2.5 py-1 rounded-lg bg-white border border-indigo-200 text-indigo-700 text-[10px] font-black">${escapeHtml(cls)}</span>`).join('');
+}
+
+function renderAdminSchoolClassesUI() {
+    const input = document.getElementById('admin-school-classes-input');
+    if (!input) return;
+    const configured = getSchoolConfiguredClasses();
+    input.value = configured.join(', ');
+    renderAdminSchoolClassesPreview();
+}
+
+async function pullClassesFromStudents() {
+    try {
+        const { data, error } = await db.from('users').select('kelas');
+        if (error) throw error;
+        const fromDb = parseClassListInput((data || []).map(r => r.kelas));
+        const input = document.getElementById('admin-school-classes-input');
+        const current = parseClassListInput(input ? input.value : '');
+        const merged = parseClassListInput([...current, ...fromDb]).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+        if (merged.length === 0) {
+            showNotify('Belum ada data kelas di database siswa.', 'info');
+            return;
+        }
+        if (input) input.value = merged.join(', ');
+        renderAdminSchoolClassesPreview();
+        showNotify(`${merged.length} kelas berhasil dimuat dari database siswa. Klik Simpan Target Kelas untuk menerapkan.`, 'success');
+    } catch (e) {
+        showNotify('Gagal membaca kelas dari data siswa: ' + (e?.message || e), 'error');
+    }
+}
+
+async function saveAdminSchoolClasses() {
+    const input = document.getElementById('admin-school-classes-input');
+    const btn = document.getElementById('btn-save-school-classes');
+    const classes = parseClassListInput(input ? input.value : '');
+    if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan...'; }
+    try {
+        if (typeof window.saveSchoolTargetClassesApi === 'function' && typeof window.getAdminServerToken === 'function' && window.getAdminServerToken()) {
+            const resp = await window.saveSchoolTargetClassesApi(classes);
+            if (resp && resp.school) {
+                window.__ACTIVE_SCHOOL__ = resp.school;
+            }
+        } else if (window.__ACTIVE_SCHOOL__) {
+            window.__ACTIVE_SCHOOL__.targetClasses = classes;
+        }
+        specialSettings.targetClasses = classes;
+        try {
+            await upsertSettingsItem('special_methods', {
+                pin: specialSettings.pin || '1234',
+                duration: specialSettings.duration || 60,
+                finishButtonMinutes: Number.isFinite(Number(specialSettings.finishButtonMinutes)) ? Number(specialSettings.finishButtonMinutes) : 30,
+                highCapacityMode: isMassCapacityMode(),
+                targetClasses: classes,
+                updatedAt: Date.now()
+            });
+        } catch (err) {
+            console.warn('Sync targetClasses to settings warning:', err);
+        }
+        renderAdminSchoolClassesUI();
+        if (typeof syncFilterOptions === 'function') syncFilterOptions();
+        if (typeof window.refreshTeacherClassSelectors === 'function') window.refreshTeacherClassSelectors();
+        showNotify(
+            classes.length > 0
+                ? `${classes.length} target kelas sekolah berhasil disimpan!`
+                : 'Daftar target kelas khusus dikosongkan (kembali ke daftar kelas siswa/bawaan).',
+            'success'
+        );
+    } catch (e) {
+        showNotify('Gagal menyimpan target kelas: ' + (e?.message || e), 'error');
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Simpan Target Kelas'; }
+    }
+}
+
+function toggleExamModalClasses(checked) {
+    document.querySelectorAll('input[name="target-kelas"]').forEach(cb => {
+        cb.checked = Boolean(checked);
+    });
+}
+
+function quickAddExamClassOption() {
+    const input = document.getElementById('quick-add-exam-class');
+    const container = document.getElementById('class-checkbox-container');
+    if (!input || !container) return;
+    const clean = parseClassListInput([input.value])[0];
+    if (!clean) {
+        showNotify('Tulis nama kelas terlebih dahulu.', 'error');
+        input.focus();
+        return;
+    }
+    const existingCb = Array.from(document.querySelectorAll('input[name="target-kelas"]')).find(
+        cb => String(cb.value || '').trim().toLowerCase() === clean.toLowerCase()
+    );
+    if (existingCb) {
+        existingCb.checked = true;
+        input.value = '';
+        return;
+    }
+    container.insertAdjacentHTML('beforeend', `<label class="flex items-center space-x-1.5 p-1.5 hover:bg-white rounded-xl cursor-pointer transition-all"><input type="checkbox" name="target-kelas" value="${escapeHtml(clean)}" checked class="w-3.5 h-3.5 accent-blue-600"><span class="text-[10px] font-bold text-slate-700">${escapeHtml(clean)}</span></label>`);
+    input.value = '';
+}
+
+async function renderClassCheckboxes(selectedClasses = []) {
+    const container = document.getElementById('class-checkbox-container');
+    const configured = getSchoolConfiguredClasses();
+    const cleanSelected = parseClassListInput(selectedClasses);
+    let dbClasses = [];
+    try {
+        const snap = await publicData.collection('users').get();
+        const rawDb = [];
+        snap.forEach(doc => { if (doc.data()?.kelas) rawDb.push(doc.data().kelas); });
+        dbClasses = parseClassListInput(rawDb);
+    } catch (e) {}
+
+    let daftarKelas = parseClassListInput([...configured, ...dbClasses, ...cleanSelected]);
+    if (daftarKelas.length === 0) {
+        daftarKelas = ['X.1','X.2','X.3','XI.1','XI.2','XI.3','XII.1','XII.2','XII.3'];
+    }
+    daftarKelas.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+
+    const selectedSet = new Set(cleanSelected.map(c => c.toLowerCase()));
+    container.innerHTML = '';
+    daftarKelas.forEach(kelas => {
+        const isChecked = selectedSet.has(kelas.toLowerCase()) ? 'checked' : '';
+        container.innerHTML += `<label class="flex items-center space-x-1.5 p-1.5 hover:bg-white rounded-xl cursor-pointer transition-all"><input type="checkbox" name="target-kelas" value="${escapeHtml(kelas)}" ${isChecked} class="w-3.5 h-3.5 accent-blue-600"><span class="text-[10px] font-bold text-slate-700">${escapeHtml(kelas)}</span></label>`;
+    });
 }
 
 // --- C. NAVIGATION & COMMON UI HELPERS ---
@@ -2924,7 +3519,11 @@ function showPage(id) {
 }
 
 function switchTab(t) {
-    ['exam','teacher-bank','student','monitor','school-teachers'].forEach(id => { 
+    if (t === 'school-settings' && !window.adminCanAccessSettings) {
+        showNotify("Akses ditolak. Menu Setting hanya dapat dibuka oleh Admin Pengelola yang ditambahkan oleh Admin Pemilik aplikasi.", "error");
+        t = 'exam';
+    }
+    ['exam','teacher-bank','student','monitor','school-settings'].forEach(id => { 
         const sec = document.getElementById('section-'+id);
         const btn = document.getElementById('tab-btn-'+id);
         if (sec) sec.classList.add('hidden-element'); 
@@ -2952,8 +3551,13 @@ function switchTab(t) {
     if (t === 'teacher-bank' && typeof window.loadAdminTeacherBank === 'function') {
         window.loadAdminTeacherBank();
     }
-    if (t === 'school-teachers' && typeof window.loadAdminSchoolTeachers === 'function') {
-        window.loadAdminSchoolTeachers();
+    if (t === 'school-settings') {
+        if (typeof renderAdminSchoolClassesUI === 'function') renderAdminSchoolClassesUI();
+        if (typeof window.loadAdminSchoolSettings === 'function') {
+            window.loadAdminSchoolSettings();
+        } else if (typeof window.loadAdminSchoolTeachers === 'function') {
+            window.loadAdminSchoolTeachers();
+        }
     }
 
     if (typeof syncNativeAdsVisibility === 'function') {
@@ -3105,7 +3709,7 @@ async function copyExam(id) {
 async function editExam(id) {
     try { const d = await publicData.collection('exams').doc(id).get(), x = d.data();
         document.getElementById('exam-modal-title').textContent = "Edit Paket Ujian"; document.getElementById('edit-exam-id').value = id; document.getElementById('ex-mapel').value = x.mapel; document.getElementById('ex-date').value = x.date; document.getElementById('ex-duration').value = x.duration; document.getElementById('ex-token').value = x.token; document.getElementById('ex-pin').value = x.pin; document.getElementById('ex-link').value = x.link; document.getElementById('ex-active').checked = x.active !== false; document.getElementById('ex-camera').checked = x.camera !== false;
-        const selected = x.kelas ? x.kelas.split(', ') : []; renderClassCheckboxes(selected); openModal('modal-exam');
+        const selected = x.kelas ? parseClassListInput(x.kelas) : []; renderClassCheckboxes(selected); openModal('modal-exam');
     } catch (e) { showNotify("Gagal mengambil data ujian!", "error"); }
 }
 
@@ -3135,19 +3739,21 @@ async function toggleExamFeature(id, feature, currentState) {
     const newValue = !currentState, data = {}; data[feature] = newValue;
     try {await publicData.collection('exams').doc(id).update(data);
         // Jika yang diubah adalah status AKTIF UJIAN
-        if (feature === 'active' && newValue === false) {monitorChannel.send({ type: 'broadcast', event: 'force-stop-exam', payload: { examId: id } }); } 
+        if (feature === 'active' && newValue === false) { safeMonitorSend('force-stop-exam', { examId: id }); } 
 
         // Jika yang diubah adalah WAJIB KAMERA
         if (feature === 'camera') {
-            if (newValue === true) { monitorChannel.send({ type: 'broadcast', event: 'force-camera-on', payload: { examId: id } });
+            if (newValue === true) {
+                safeMonitorSend('force-camera-on', { examId: id });
             } else {
                 // Sisi Admin: Langsung bersihkan grid monitoring sendiri
                 const innerGrid = document.getElementById('monitor-grid-inner');
                 if (innerGrid) innerGrid.innerHTML = ""; 
-                document.getElementById('online-count').textContent = "0 Siswa Terpantau";
+                const onlineEl = document.getElementById('online-count');
+                if (onlineEl) onlineEl.textContent = "0 Siswa Terpantau";
                 
                 // Kirim sinyal ke siswa untuk mematikan kamera & monitoring
-                monitorChannel.send({ type: 'broadcast', event: 'force-camera-off', payload: { examId: id } });
+                safeMonitorSend('force-camera-off', { examId: id });
             }
         }
     } catch (e) { console.error("Gagal update fitur:", e); }
@@ -3222,7 +3828,13 @@ async function syncSpecialSettings() {
             duration: Number(saved.duration) > 0 ? Number(saved.duration) : 60,
             finishButtonMinutes: Number.isFinite(Number(saved.finishButtonMinutes))
                 ? Math.max(0, Number(saved.finishButtonMinutes))
-                : 30
+                : 30,
+            highCapacityMode: typeof saved.highCapacityMode === 'boolean'
+                ? saved.highCapacityMode
+                : Boolean(specialSettings.highCapacityMode),
+            targetClasses: Array.isArray(saved.targetClasses)
+                ? parseClassListInput(saved.targetClasses)
+                : (Array.isArray(specialSettings.targetClasses) ? specialSettings.targetClasses : [])
         };
     }
 
@@ -3236,6 +3848,59 @@ async function syncSpecialSettings() {
 
     const pinDisplayEl = document.getElementById('current-pin-display');
     if (pinDisplayEl) pinDisplayEl.textContent = specialSettings.pin;
+
+    renderAdminSchoolClassesUI();
+    syncCapacityModeRuntime();
+}
+
+async function setSchoolCapacityMode(enableMass) {
+    const nextMass = Boolean(enableMass);
+    const btnNormal = document.getElementById('btn-cap-normal');
+    const btnMass = document.getElementById('btn-cap-mass');
+    if (btnNormal) btnNormal.disabled = true;
+    if (btnMass) btnMass.disabled = true;
+    try {
+        if (typeof window.saveSchoolCapacityMode === 'function' && typeof window.getAdminServerToken === 'function' && window.getAdminServerToken()) {
+            const resp = await window.saveSchoolCapacityMode(nextMass);
+            if (resp && resp.school) {
+                window.__ACTIVE_SCHOOL__ = resp.school;
+            }
+        } else if (window.__ACTIVE_SCHOOL__) {
+            window.__ACTIVE_SCHOOL__.highCapacityMode = nextMass;
+        }
+        specialSettings.highCapacityMode = nextMass;
+        try {
+            await upsertSettingsItem('special_methods', {
+                pin: specialSettings.pin || '1234',
+                duration: specialSettings.duration || 60,
+                finishButtonMinutes: Number.isFinite(Number(specialSettings.finishButtonMinutes)) ? Number(specialSettings.finishButtonMinutes) : 30,
+                highCapacityMode: nextMass,
+                targetClasses: getSchoolConfiguredClasses(),
+                updatedAt: Date.now()
+            });
+        } catch (err) {
+            console.warn('Sync highCapacityMode to settings warning:', err);
+        }
+        syncCapacityModeRuntime();
+        if (!nextMass) {
+            initAdminPeer();
+        }
+        const monitorSection = document.getElementById('section-monitor');
+        if (monitorSection && !monitorSection.classList.contains('hidden-element')) {
+            startMonitorFeed();
+        }
+        showNotify(
+            nextMass
+                ? 'Mode Ujian Massal (>200 Pengguna) AKTIF: Kamera Live & Realtime dinonaktifkan agar lancar dan hemat kuota gratis.'
+                : 'Mode Normal (<=200 Pengguna) AKTIF: Kamera Live, WebRTC, & Monitoring Realtime diaktifkan kembali.',
+            'success'
+        );
+    } catch (e) {
+        showNotify('Gagal mengubah mode kapasitas: ' + (e?.message || e), 'error');
+    } finally {
+        if (btnNormal) btnNormal.disabled = false;
+        if (btnMass) btnMass.disabled = false;
+    }
 }
 
 async function saveSpecialSettings() {
@@ -3281,6 +3946,8 @@ async function saveSpecialSettings() {
             btn.classList.add('opacity-70', 'cursor-not-allowed');
         }
 
+        const currentTargetClasses = getSchoolConfiguredClasses();
+
         // ==============================
         // SIMPAN KE DATABASE
         // ==============================
@@ -3290,6 +3957,8 @@ async function saveSpecialSettings() {
                 pin: pin,
                 duration: duration,
                 finishButtonMinutes: finishDelay,
+                highCapacityMode: isMassCapacityMode(),
+                targetClasses: currentTargetClasses,
                 updatedAt: Date.now()
             }
         );
@@ -3303,7 +3972,9 @@ async function saveSpecialSettings() {
         specialSettings = {
             pin: pin,
             duration: duration,
-            finishButtonMinutes: finishDelay
+            finishButtonMinutes: finishDelay,
+            highCapacityMode: isMassCapacityMode(),
+            targetClasses: currentTargetClasses
         };
 	const pinDisplayEl = document.getElementById('current-pin-display');
         if (pinDisplayEl) pinDisplayEl.textContent = specialSettings.pin;
@@ -3382,6 +4053,8 @@ function prefetchCbtExam(url) {
         });
 }
 
+window.__cachedDailyExamsById = window.__cachedDailyExamsById || {};
+
 async function syncStudentData() {
     const list = document.getElementById('student-exam-list');
     if (!list) return;
@@ -3393,23 +4066,47 @@ async function syncStudentData() {
         </div>`;
 
     try {
-        const { data: exams, error } = await db.from('exams').select('*');
+        const studentClass = String(user?.kelas || '').trim();
+        const schoolId = String(user?.schoolId || window.__ACTIVE_SCHOOL__?.id || '').trim();
+        const dailyQs = new URLSearchParams();
+        if (schoolId) dailyQs.set('schoolId', schoolId);
+        if (studentClass) dailyQs.set('kelas', studentClass);
+
+        const [supabaseRes, dailyRes] = await Promise.all([
+            db.from('exams').select('*'),
+            fetch(`${getSchoolApiOrigin()}/api/student/daily-exams?${dailyQs.toString()}`, { cache: 'no-store' })
+                .then(r => r.ok ? r.json() : { exams: [] })
+                .catch(() => ({ exams: [] }))
+        ]);
+
+        const { data: exams, error } = supabaseRes;
         if (error) throw error;
-        list.innerHTML = ""; 
+        list.innerHTML = "";
         const groupedExams = {};
-        // 2. Filter & Grouping + Cache + Background Prefetch CBT
-        exams.forEach(x => {
+        const studentClassLower = studentClass.toLowerCase();
+
+        // 2. Filter & Grouping: Ujian Terjadwal (Admin) + Ulangan Harian (Guru Langsung)
+        (exams || []).forEach(x => {
             window.__cachedExamsById[x.id] = x;
-            const allowedClasses = x.kelas ? x.kelas.split(', ') : [];
-            const isAllowed = user && user.kelas && allowedClasses.includes(user.kelas.trim());
+            const allowedClasses = x.kelas ? parseClassListInput(x.kelas).map(c => c.toLowerCase()) : [];
+            const isAllowed = Boolean(studentClassLower && allowedClasses.includes(studentClassLower));
             if (isAllowed && x.active !== false) {
                 const tglKey = x.date || "Tanpa Tanggal";
                 if (!groupedExams[tglKey]) groupedExams[tglKey] = [];
-                groupedExams[tglKey].push(x);
+                groupedExams[tglKey].push({ ...x, _source: 'scheduled' });
                 if (String(x.link || '').includes('cbt-exam.html')) {
                     prefetchCbtExam(x.link);
                 }
             }
+        });
+
+        const dailyExams = Array.isArray(dailyRes?.exams) ? dailyRes.exams : [];
+        dailyExams.forEach(d => {
+            window.__cachedDailyExamsById[d.id] = d;
+            const tglKey = d.date || "Tanpa Tanggal";
+            if (!groupedExams[tglKey]) groupedExams[tglKey] = [];
+            groupedExams[tglKey].push({ ...d, _source: 'daily' });
+            prefetchCbtExam(`/cbt-exam.html?packageId=${encodeURIComponent(d.id)}`);
         });
 
         const sortedDates = Object.keys(groupedExams).sort().reverse();
@@ -3423,7 +4120,6 @@ async function syncStudentData() {
 
         // 3. Render dengan UI yang Lebih Kompak
         sortedDates.forEach(tgl => {
-            // Header Tanggal: Diubah ke bg-slate-100 & text-slate-600 agar lebih clean, minimalis, dan menyatu dengan card
             const dateHeader = `
                 <div class="col-span-full mt-4 mb-1.5 first:mt-1 fade-in-up">
                     <div class="flex items-center gap-2">
@@ -3436,14 +4132,37 @@ async function syncStudentData() {
             groupedExams[tgl].forEach(x => {
                 const safeId = escapeHtml(x.id);
                 const safeDuration = Number(x.duration) || 60;
-                const cardHtml = `
-                    <div class="student-card bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-between hover:shadow-md transition-all fade-in-up min-h-[160px]">
+                const isDaily = x._source === 'daily';
+                const sourceBadge = isDaily
+                    ? `<span class="inline-flex items-center gap-1 bg-indigo-50 text-indigo-700 text-[8px] font-black px-2 py-0.5 rounded-md uppercase mb-1.5">📝 Ulangan Harian · ${escapeHtml(x.teacherName || 'Guru')}</span>`
+                    : `<span class="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 text-[8px] font-black px-2 py-0.5 rounded-md uppercase mb-1.5">🏫 Ujian Terjadwal</span>`;
+
+                const cardHtml = isDaily
+                    ? `
+                    <div class="student-card bg-white p-3 rounded-2xl border border-indigo-100 shadow-sm flex flex-col justify-between hover:shadow-md transition-all fade-in-up min-h-[172px]">
                         <div class="mb-2.5">
-                            <h4 class="font-black text-xs text-slate-800 truncate mb-2">${escapeHtml(x.mapel)}</h4>
+                            ${sourceBadge}
+                            <h4 class="font-black text-xs text-slate-800 truncate mb-1.5" title="${escapeHtml(x.title || x.mapel)}">${escapeHtml(x.title || x.mapel)}</h4>
                             <div class="mt-1 flex items-center gap-2">
                                 <span class="bg-slate-100 text-slate-500 text-[8px] px-1.5 py-0.5 rounded font-bold">${safeDuration} menit</span>
                                 <span class="text-slate-300 text-[8px]">|</span>
-                                ${x.camera ? '<span class="flex items-center gap-1 text-[7px] font-black text-emerald-500 uppercase">● CCTV</span>' : ''}
+                                ${isMassCapacityMode() ? '<span class="flex items-center gap-1 text-[7px] font-black text-amber-600 uppercase">⚡ MASSAL</span>' : (x.camera ? '<span class="flex items-center gap-1 text-[7px] font-black text-emerald-500 uppercase">● CCTV</span>' : '<span class="text-[7px] font-bold text-slate-400 uppercase">CBT</span>')}
+                            </div>
+                        </div>
+                        <div class="mt-auto space-y-1.5">
+                            <input type="text" id="tk-daily-${safeId}" class="w-full bg-slate-50 p-2 rounded-lg text-center font-black text-[10px] outline-none border border-transparent focus:border-indigo-400 transition-all uppercase tracking-[0.2em]" placeholder="TOKEN">
+                            <button data-id="${safeId}" onclick="startDailyExam(this.dataset.id)" class="w-full bg-indigo-600 text-white py-2 rounded-lg font-black text-[10px] shadow-md active:scale-95 transition-all uppercase">MULAI</button>
+                        </div>
+                    </div>`
+                    : `
+                    <div class="student-card bg-white p-3 rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-between hover:shadow-md transition-all fade-in-up min-h-[172px]">
+                        <div class="mb-2.5">
+                            ${sourceBadge}
+                            <h4 class="font-black text-xs text-slate-800 truncate mb-1.5" title="${escapeHtml(x.mapel)}">${escapeHtml(x.mapel)}</h4>
+                            <div class="mt-1 flex items-center gap-2">
+                                <span class="bg-slate-100 text-slate-500 text-[8px] px-1.5 py-0.5 rounded font-bold">${safeDuration} menit</span>
+                                <span class="text-slate-300 text-[8px]">|</span>
+                                ${isMassCapacityMode() ? '<span class="flex items-center gap-1 text-[7px] font-black text-amber-600 uppercase">⚡ MASSAL</span>' : (x.camera ? '<span class="flex items-center gap-1 text-[7px] font-black text-emerald-500 uppercase">● CCTV</span>' : '')}
                             </div>
                         </div>
                         <div class="mt-auto space-y-1.5">
@@ -3490,7 +4209,8 @@ function startManualExam() {
 }
 
 async function startExam(id, correctToken) {
-    const tokenInput = document.getElementById(`tk-${id}`).value.toUpperCase(); if (tokenInput !== correctToken) { showNotify("Token salah! Silahkan hubungi pengawas.", "error"); return; }
+    const tokenInput = document.getElementById(`tk-${id}`).value.trim().toUpperCase();
+    if (tokenInput !== String(correctToken || '').trim().toUpperCase()) { showNotify("Token salah! Silahkan hubungi pengawas.", "error"); return; }
     let x = window.__cachedExamsById?.[id];
     if (!x) {
         const doc = await publicData.collection('exams').doc(id).get();
@@ -3500,6 +4220,36 @@ async function startExam(id, correctToken) {
         prefetchCbtExam(x.link);
         activePin = x.pin || specialSettings.pin;
         startExamEngine(x.link, x.mapel, x.duration, x.camera, id);
+    }
+}
+
+async function startDailyExam(pkgId) {
+    const tkInput = document.getElementById(`tk-daily-${pkgId}`);
+    const token = (tkInput?.value || '').trim().toUpperCase();
+    if (!token) {
+        showNotify("Masukkan Token Ulangan Harian terlebih dahulu.", "error");
+        tkInput?.focus();
+        return;
+    }
+    try {
+        const schoolId = String(user?.schoolId || window.__ACTIVE_SCHOOL__?.id || '').trim();
+        const studentClass = String(user?.kelas || '').trim();
+        const res = await fetch(`${getSchoolApiOrigin()}/api/student/daily-exams/${encodeURIComponent(pkgId)}/verify-token`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token, studentClass, schoolId })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+            showNotify(data.error || "Token Ulangan Harian salah!", "error");
+            tkInput?.focus();
+            return;
+        }
+        prefetchCbtExam(data.cbtPath);
+        activePin = data.pin || specialSettings.pin || "1234";
+        startExamEngine(data.cbtPath, data.mapel, data.duration, data.camera, data.examId);
+    } catch (e) {
+        showNotify("Gagal memverifikasi Ulangan Harian: " + (e?.message || e), "error");
     }
 }
 
@@ -3683,7 +4433,8 @@ function updateOwnerAdStatusBanner() {
 
 async function evaluateChecklistStates() {
     if (!pendingChecklistExam) return;
-    const isCamReq = Boolean(pendingChecklistExam.isCameraRequired);
+    const massMode = isMassCapacityMode();
+    const isCamReq = massMode ? false : Boolean(pendingChecklistExam.isCameraRequired);
     const hasNative = typeof window.AndroidApp !== "undefined" && window.AndroidApp !== null;
 
     const netOk = navigator.onLine;
@@ -3712,7 +4463,7 @@ async function evaluateChecklistStates() {
     const camBtn = document.getElementById("chk-cam-btn");
     if (camBadge && camBtn) {
         if (!isCamReq) {
-            camBadge.textContent = "✓ Tidak Wajib";
+            camBadge.textContent = massMode ? "✓ Mode Massal (Off)" : "✓ Tidak Wajib";
             camBadge.className = "text-[11px] font-black text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-lg";
             camBtn.classList.add("hidden-element");
         } else if (checklistCameraOk) {
@@ -3841,12 +4592,61 @@ async function startExamEngine(url, mapel, dur, isCameraRequired, examId) {
     openPreExamChecklist(url, mapel, dur, isCameraRequired, examId);
 }
 
+function verifyAndroidScreenPinning() {
+    return new Promise((resolve) => {
+        if (!window.AndroidApp || typeof window.AndroidApp.requestScreenPinning !== 'function') {
+            resolve(true);
+            return;
+        }
+        if (typeof window.AndroidApp.isScreenPinned === 'function' && window.AndroidApp.isScreenPinned()) {
+            if (typeof window.AndroidApp.setExamLock === 'function') window.AndroidApp.setExamLock(true);
+            resolve(true);
+            return;
+        }
+        let settled = false;
+        const done = (pinned) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            window.onAndroidPinDialogResult = null;
+            resolve(Boolean(pinned));
+        };
+        const timer = setTimeout(() => {
+            const pinnedNow = typeof window.AndroidApp?.isScreenPinned === 'function'
+                ? Boolean(window.AndroidApp.isScreenPinned())
+                : false;
+            done(pinnedNow);
+        }, 15000);
+        window.onAndroidPinDialogResult = (pinned) => done(pinned);
+        try {
+            window.AndroidApp.requestScreenPinning();
+        } catch (e) {
+            done(false);
+        }
+    });
+}
+
+function handleMidExamUnpinned() {
+    if (!isExamActive) return;
+    const frameContainer = document.getElementById('exam-frame-container');
+    if (frameContainer) frameContainer.style.opacity = '0';
+    reportSecurityViolationOnce('unpin-screen', 'Melepas Penyematan Layar (Unpin)', 2500);
+    triggerLock();
+}
+
+window.onAndroidPinStateChanged = (pinned) => {
+    if (!pinned && isExamActive) {
+        handleMidExamUnpinned();
+    }
+};
+
 async function launchExamWithPin(url, mapel, dur, isCameraRequired, examId) {
+    const effectiveCameraRequired = isMassCapacityMode() ? false : Boolean(isCameraRequired);
     // 1. Setup Kamera
     const selfVideo = document.getElementById('self-video');
     const cameraContainer = selfVideo.parentElement;
 
-    if (isCameraRequired) {
+    if (effectiveCameraRequired) {
         try {
             const stream = await navigator.mediaDevices.getUserMedia({
                 video: { width: { ideal: 120 }, height: { ideal: 90 }, frameRate: { max: 10 } }
@@ -3866,16 +4666,46 @@ async function launchExamWithPin(url, mapel, dur, isCameraRequired, examId) {
         cameraContainer.classList.add('hidden-element');
     }
 
-    // 2. Langsung Kunci Sistem Native (1x saja, tanpa hash duplikat)
+    // 2. Kunci Sistem Native & Verifikasi Ketat App Pinning SEBELUM soal boleh dibuka
     if (window.AndroidApp) {
         if (typeof window.AndroidApp.showBannerAd === 'function') window.AndroidApp.showBannerAd(false);
         if (typeof window.AndroidApp.showNativeAd === 'function') window.AndroidApp.showNativeAd(false);
-        if (typeof window.AndroidApp.setExamLock === 'function') window.AndroidApp.setExamLock(true);
+        if (typeof window.AndroidApp.requestScreenPinning === 'function') {
+            const pinGranted = await verifyAndroidScreenPinning();
+            if (!pinGranted) {
+                isExamActive = false;
+                isResuming = false;
+                if (typeof window.AndroidApp.setExamLock === 'function') window.AndroidApp.setExamLock(false);
+                abortPreExamCamera();
+                syncNativeAdsVisibility();
+                showNotify("Akses ke soal ditolak! Anda melewatkan ('Lain kali') atau menonaktifkan penyematan layar (App Pinning). Aktifkan Sematkan Aplikasi di Setelan HP lalu tekan Mengerti/Sematkan untuk masuk ujian.", "error");
+                return;
+            }
+        } else if (typeof window.AndroidApp.setExamLock === 'function') {
+            window.AndroidApp.setExamLock(true);
+        }
     } else {
         sendAndroidSignal("examprida://lock?state=true");
         try { window.location.hash = "lock=true"; } catch (e) {}
     }
-    if (isCameraRequired) {startStudentBroadcast(); }
+
+    if (window.pinMonitorInterval) clearInterval(window.pinMonitorInterval);
+    if (window.AndroidApp && typeof window.AndroidApp.isScreenPinned === 'function') {
+        window.pinMonitorInterval = setInterval(() => {
+            if (!isExamActive) {
+                clearInterval(window.pinMonitorInterval);
+                window.pinMonitorInterval = null;
+                return;
+            }
+            try {
+                if (!window.AndroidApp.isScreenPinned() && !isLockScreenVisible()) {
+                    handleMidExamUnpinned();
+                }
+            } catch {}
+        }, 2000);
+    }
+
+    if (effectiveCameraRequired) { startStudentBroadcast(); }
     isExamActive = true;
     window.currentExamUrl = url;
     window.examStartTime = Date.now();
@@ -4092,6 +4922,10 @@ document.getElementById('exam-viewer').classList.remove('hidden-element');
 
 async function finishExam() {
     isExamActive = false;
+    if (window.pinMonitorInterval) {
+        clearInterval(window.pinMonitorInterval);
+        window.pinMonitorInterval = null;
+    }
     if (window.examTimerInterval) clearInterval(window.examTimerInterval);
     if (monitorInterval) clearInterval(monitorInterval);
     if (studentSnapshotInterval) clearInterval(studentSnapshotInterval);
@@ -4167,16 +5001,10 @@ async function finishExam() {
     localStorage.removeItem('active_exam_state');
     localStorage.removeItem('exam_violation_count');
 
-    // Cleanup DB async
-    if (user?.id) {
+    // Cleanup DB async (hanya pada Mode Normal agar hemat koneksi di Mode Massal)
+    if (user?.id && !isMassCapacityMode()) {
         db.from('live').delete().eq('id', user.id).then(() => {
-            if (monitorChannel) {
-                monitorChannel.send({
-                    type: 'broadcast',
-                    event: 'remove-card',
-                    payload: { userId: user.id.replace(/[^a-zA-Z0-9]/g, '') }
-                });
-            }
+            safeMonitorSend('remove-card', { userId: user.id.replace(/[^a-zA-Z0-9]/g, '') });
         }).catch(e => console.warn("Cleanup DB failed", e));
     }
 
@@ -4739,9 +5567,12 @@ function cleanupStudentPeer(targetSessionId = null) {
 }
 
 function initPeerConnection() {
+    if (isMassCapacityMode()) return;
     if (!user || !user.id) return;
     const safePeerId = getSafePeerId(user.id);
     if (!safePeerId) return;
+    const ch = ensureMonitorChannelSubscribed();
+    if (!ch) return;
 
     // Simpan peer_id bersih ke database (best-effort)
     Promise.resolve(db.from('live').update({ peer_id: safePeerId }).eq('id', user.id)).catch(() => {});
@@ -4749,7 +5580,7 @@ function initPeerConnection() {
     if (studentRtcListenersBound) return;
     studentRtcListenersBound = true;
 
-    monitorChannel.on('broadcast', { event: 'rtc-offer' }, async ({ payload }) => {
+    ch.on('broadcast', { event: 'rtc-offer' }, async ({ payload }) => {
         if (!payload || !user || !user.id) return;
         const mySafeId = getSafePeerId(user.id);
         if (payload.targetPeerId !== mySafeId || !payload.sdp || !payload.sessionId) return;
@@ -4760,11 +5591,7 @@ function initPeerConnection() {
                 currentStream = await navigator.mediaDevices.getUserMedia({ video: { width: 160, height: 120 } });
                 window.localStream = currentStream;
             } catch (e) {
-                monitorChannel.send({
-                    type: 'broadcast',
-                    event: 'rtc-unavailable',
-                    payload: { targetAdminId: payload.fromAdminId, sessionId: payload.sessionId, targetPeerId: mySafeId }
-                });
+                safeMonitorSend('rtc-unavailable', { targetAdminId: payload.fromAdminId, sessionId: payload.sessionId, targetPeerId: mySafeId });
                 return;
             }
         }
@@ -4781,15 +5608,11 @@ function initPeerConnection() {
 
         pc.onicecandidate = (event) => {
             if (event.candidate) {
-                monitorChannel.send({
-                    type: 'broadcast',
-                    event: 'rtc-ice',
-                    payload: {
-                        targetId: payload.fromAdminId,
-                        fromPeerId: mySafeId,
-                        sessionId: payload.sessionId,
-                        candidate: event.candidate
-                    }
+                safeMonitorSend('rtc-ice', {
+                    targetId: payload.fromAdminId,
+                    fromPeerId: mySafeId,
+                    sessionId: payload.sessionId,
+                    candidate: event.candidate
                 });
             }
         };
@@ -4810,15 +5633,11 @@ function initPeerConnection() {
             const answer = await pc.createAnswer();
             await pc.setLocalDescription(answer);
 
-            monitorChannel.send({
-                type: 'broadcast',
-                event: 'rtc-answer',
-                payload: {
-                    targetAdminId: payload.fromAdminId,
-                    fromPeerId: mySafeId,
-                    sessionId: payload.sessionId,
-                    sdp: pc.localDescription
-                }
+            safeMonitorSend('rtc-answer', {
+                targetAdminId: payload.fromAdminId,
+                fromPeerId: mySafeId,
+                sessionId: payload.sessionId,
+                sdp: pc.localDescription
             });
         } catch (err) {
             console.warn('WebRTC answer gagal dibuat:', err?.message || err);
@@ -4826,7 +5645,7 @@ function initPeerConnection() {
         }
     });
 
-    monitorChannel.on('broadcast', { event: 'rtc-ice' }, async ({ payload }) => {
+    ch.on('broadcast', { event: 'rtc-ice' }, async ({ payload }) => {
         if (!payload || !user || !user.id) return;
         const mySafeId = getSafePeerId(user.id);
         if (payload.targetId !== mySafeId || !payload.sessionId || !payload.candidate) return;
@@ -4839,7 +5658,7 @@ function initPeerConnection() {
         }
     });
 
-    monitorChannel.on('broadcast', { event: 'rtc-stop' }, ({ payload }) => {
+    ch.on('broadcast', { event: 'rtc-stop' }, ({ payload }) => {
         if (!payload || !user || !user.id) return;
         const mySafeId = getSafePeerId(user.id);
         if (payload.targetPeerId === mySafeId) {
@@ -4849,10 +5668,13 @@ function initPeerConnection() {
 }
 
 function initAdminPeer() {
+    if (isMassCapacityMode()) return;
+    const ch = ensureMonitorChannelSubscribed();
+    if (!ch) return;
     if (adminRtcListenersBound) return;
     adminRtcListenersBound = true;
 
-    monitorChannel.on('broadcast', { event: 'rtc-answer' }, async ({ payload }) => {
+    ch.on('broadcast', { event: 'rtc-answer' }, async ({ payload }) => {
         if (!payload || payload.targetAdminId !== adminSessionPeerId) return;
         const active = window.activeCalls && window.activeCalls[payload.fromPeerId];
         if (!active || active.sessionId !== payload.sessionId || !active.pc) return;
@@ -4869,7 +5691,7 @@ function initAdminPeer() {
         }
     });
 
-    monitorChannel.on('broadcast', { event: 'rtc-ice' }, async ({ payload }) => {
+    ch.on('broadcast', { event: 'rtc-ice' }, async ({ payload }) => {
         if (!payload || payload.targetId !== adminSessionPeerId) return;
         const active = window.activeCalls && window.activeCalls[payload.fromPeerId];
         if (!active || active.sessionId !== payload.sessionId || !active.pc || !payload.candidate) return;
@@ -4880,7 +5702,7 @@ function initAdminPeer() {
         }
     });
 
-    monitorChannel.on('broadcast', { event: 'rtc-unavailable' }, ({ payload }) => {
+    ch.on('broadcast', { event: 'rtc-unavailable' }, ({ payload }) => {
         if (!payload || payload.targetAdminId !== adminSessionPeerId) return;
         const active = window.activeCalls && window.activeCalls[payload.targetPeerId];
         if (active && active.sessionId === payload.sessionId) {
@@ -4936,11 +5758,11 @@ function reportViolation(reason = "Aktivitas Mencurigakan") {
         setTimeout(() => toast.remove(), 500);
     }, 4000);
 
-    // 6. Sinkronisasi Data (DB & Admin)
-    // Update Supabase (Async)
-    db.from('live').update({ v: violationCount, lastStatus: reason.toUpperCase(), updated_at: new Date().toISOString() }).eq('id', user.id);
-    // Kirim snapshot/broadcast instan ke Admin
-    if (window.sendSnapshot) {window.sendSnapshot(`PELANGGARAN: ${reason.toUpperCase()}`); }
+    // 6. Sinkronisasi Data (DB & Admin) - dilewati di Mode Massal agar bebas limit koneksi
+    if (!isMassCapacityMode()) {
+        db.from('live').update({ v: violationCount, lastStatus: reason.toUpperCase(), updated_at: new Date().toISOString() }).eq('id', user.id);
+        if (window.sendSnapshot) {window.sendSnapshot(`PELANGGARAN: ${reason.toUpperCase()}`); }
+    }
 
     // 7. Cek Ambang Batas Kunci
     if (violationCount >= 5) {setTimeout(() => triggerLock(), 1000); }
@@ -4948,12 +5770,19 @@ function reportViolation(reason = "Aktivitas Mencurigakan") {
 
 async function triggerLock() { 
     if (isExamActive) { document.getElementById('lock-screen').classList.remove('hidden-element');
-        if (user && user.id) { try { await publicData.collection('live').doc(user.id).update({ isLocked: true, v: violationCount, lastStatus: 'TERKUNCI - BUTUH PIN' }); } catch (e) { console.error("Gagal lapor status kunci"); } }
+        if (user && user.id && !isMassCapacityMode()) { try { await publicData.collection('live').doc(user.id).update({ isLocked: true, v: violationCount, lastStatus: 'TERKUNCI - BUTUH PIN' }); } catch (e) { console.error("Gagal lapor status kunci"); } }
     } 
 }
 
 async function unlockApp() {
     if (document.getElementById('unlock-pwd').value === activePin) {
+        if (window.AndroidApp && typeof window.AndroidApp.isScreenPinned === 'function' && !window.AndroidApp.isScreenPinned()) {
+            const repinned = await verifyAndroidScreenPinning();
+            if (!repinned) {
+                showNotify("Penyematan layar (App Pinning) wajib diizinkan kembali sebelum melanjutkan soal ujian!", "error");
+                return;
+            }
+        }
         document.getElementById('lock-screen').classList.add('hidden-element');
         document.getElementById('unlock-pwd').value = "";
         localStorage.setItem('exam_violation_count', '0');
@@ -4966,9 +5795,9 @@ async function unlockApp() {
         const examViewer = document.getElementById('exam-viewer');
         if (examViewer) examViewer.classList.remove('hidden-element');
 
-        if (user && user.id) {
+        if (user && user.id && !isMassCapacityMode()) {
             await db.from('live').update({ isLocked: false, v: 0, lastStatus: 'AKSES DIBUKA (PIN)', updated_at: new Date().toISOString() }).eq('id', user.id);
-            monitorChannel.send({ type: 'broadcast', event: 'snapshot-push', payload: { userId: user.id, v: 0, isLocked: false, status: 'AKTIF' } });
+            safeMonitorSend('snapshot-push', { userId: user.id, v: 0, isLocked: false, status: 'AKTIF' });
         }
         setTimeout(() => enterExamFullscreen(), 300);
     } else {
@@ -4978,10 +5807,14 @@ async function unlockApp() {
 
 // --- H. MONITORING (SUPABASE BROADCAST REPLACEMENT) ---
 async function startStudentBroadcast() {
+    if (isMassCapacityMode()) return;
+    const ch = ensureMonitorChannelSubscribed();
+    if (!ch) return;
     initPeerConnection(); // Pastikan PeerJS aktif
     const classChannel = db.channel(`monitor-${user.kelas.replace(/\s+/g, '-')}`); classChannel.subscribe();
     // Fungsi Pengirim Gambar yang dioptimasi
 	window.sendSnapshot = (reason = "ROUTINE") => {
+    if (isMassCapacityMode()) return;
     // JIKA MONITORING DIMATIKAN, BERHENTI KIRIM DATA KE ADMIN
 	if (!isMonitoringEnabled) return; 
 	const img = captureSnapshot();
@@ -4994,7 +5827,7 @@ async function startStudentBroadcast() {
             } });}};
 
     // MENDENGARKAN SINYAL DARI ADMIN (Strict Filtering)
-    monitorChannel.on('broadcast', { event: 'request-snapshot' }, (data) => { if (data.payload.targetClass === user.kelas) window.sendSnapshot("ADMIN_REQUEST"); }); // HANYA membalas jika targetClass dari admin sama dengan kelas siswa ini
+    ch.on('broadcast', { event: 'request-snapshot' }, (data) => { if (data.payload.targetClass === user.kelas) window.sendSnapshot("ADMIN_REQUEST"); }); // HANYA membalas jika targetClass dari admin sama dengan kelas siswa ini
 }
 
 function captureSnapshot() {
@@ -5009,6 +5842,18 @@ let adminMonitorInterval = null;
 function startMonitorFeed() {
     const filterKelas = document.getElementById('monitor-filter-kelas').value, grid = document.getElementById('monitor-grid');
     if (adminMonitorInterval) clearInterval(adminMonitorInterval);
+    renderCapacityModeUI();
+
+    if (isMassCapacityMode()) {
+        if (currentClassChannel) { try { currentClassChannel.unsubscribe(); } catch {} currentClassChannel = null; }
+        if (grid) {
+            grid.innerHTML = `<div class="col-span-full text-center p-16 bg-white rounded-[3rem] border-2 border-dashed border-amber-200"><p class="text-amber-700 font-extrabold text-sm">Live Monitoring Nonaktif pada Mode Massal (&gt;200 Pengguna)</p><p class="text-slate-400 text-xs mt-1">Gunakan Mode Normal di Manajemen Ujian jika peserta di bawah 200 untuk mengaktifkan CCTV &amp; WebRTC.</p></div>`;
+        }
+        return;
+    }
+
+    ensureMonitorChannelSubscribed();
+    initAdminPeer();
     
     if (filterKelas === "ALL" || !filterKelas) {
         grid.innerHTML = `<div class="col-span-full text-center p-20 bg-white rounded-[3rem] border-2 border-dashed border-slate-200"><p class="text-slate-400 font-bold text-sm">Pilih satu kelas spesifik untuk memantau visual.</p></div>`; return;
@@ -5016,7 +5861,7 @@ function startMonitorFeed() {
 
     grid.innerHTML = '<div id="monitor-grid-inner" class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4"></div>';
     
-    const sendPing = () => monitorChannel.send({ type: 'broadcast', event: 'request-snapshot', payload: { targetClass: filterKelas } });
+    const sendPing = () => safeMonitorSend('request-snapshot', { targetClass: filterKelas });
     sendPing(); adminMonitorInterval = setInterval(sendPing, 15000);
 
     if (currentClassChannel) currentClassChannel.unsubscribe();
@@ -5128,6 +5973,10 @@ function updateMonitorCard(p) {
 // --- PERBAIKAN LIVE STREAMING (NATIVE WEBRTC OVER SUPABASE REALTIME) ---
 let currentlyWatching = null;
 async function startLiveStream(safeId) {
+    if (isMassCapacityMode()) {
+        showNotify("Kamera Live dinonaktifkan pada Mode Massal (> 200 pengguna).", "info");
+        return;
+    }
     const videoEl = document.getElementById(`video-${safeId}`);
     const imgEl = document.getElementById(`snapshot-${safeId}`);
     const btn = document.getElementById(`btn-live-${safeId}`);
@@ -5136,9 +5985,7 @@ async function startLiveStream(safeId) {
     if (btn.textContent === "STOP") { stopActiveStream(safeId); return; }
 
     initAdminPeer();
-    if (!isMonitorChannelSubscribed) {
-        try { monitorChannel.subscribe(); } catch (e) {}
-    }
+    if (!ensureMonitorChannelSubscribed()) return;
 
     if (currentlyWatching) stopActiveStream(currentlyWatching);
 
@@ -5185,15 +6032,11 @@ async function startLiveStream(safeId) {
 
     pc.onicecandidate = (event) => {
         if (event.candidate) {
-            monitorChannel.send({
-                type: 'broadcast',
-                event: 'rtc-ice',
-                payload: {
-                    targetId: safeId,
-                    fromPeerId: adminSessionPeerId,
-                    sessionId,
-                    candidate: event.candidate
-                }
+            safeMonitorSend('rtc-ice', {
+                targetId: safeId,
+                fromPeerId: adminSessionPeerId,
+                sessionId,
+                candidate: event.candidate
             });
         }
     };
@@ -5207,15 +6050,11 @@ async function startLiveStream(safeId) {
     try {
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
-        monitorChannel.send({
-            type: 'broadcast',
-            event: 'rtc-offer',
-            payload: {
-                targetPeerId: safeId,
-                fromAdminId: adminSessionPeerId,
-                sessionId,
-                sdp: pc.localDescription
-            }
+        safeMonitorSend('rtc-offer', {
+            targetPeerId: safeId,
+            fromAdminId: adminSessionPeerId,
+            sessionId,
+            sdp: pc.localDescription
         });
     } catch (err) {
         console.warn("Gagal memulai live stream:", err?.message || err);
@@ -5231,13 +6070,7 @@ function stopActiveStream(id) {
     if (window.activeCalls && window.activeCalls[id]) {
         const active = window.activeCalls[id];
         if (active.timeoutId) clearTimeout(active.timeoutId);
-        try {
-            monitorChannel.send({
-                type: 'broadcast',
-                event: 'rtc-stop',
-                payload: { targetPeerId: id, sessionId: active.sessionId }
-            });
-        } catch (e) {}
+        safeMonitorSend('rtc-stop', { targetPeerId: id, sessionId: active.sessionId });
         try { if (active.pc) active.pc.close(); } catch (e) {}
         delete window.activeCalls[id];
     }
@@ -5257,74 +6090,123 @@ function stopActiveStream(id) {
 }
 
 async function syncFilterOptions() {
-    const filterSelect = document.getElementById('monitor-filter-kelas'); if (filterSelect.options.length > 1) return;
+    const filterSelect = document.getElementById('monitor-filter-kelas');
+    if (!filterSelect) return;
+    const prevValue = filterSelect.value || 'ALL';
+    const configured = getSchoolConfiguredClasses();
+    let dbClasses = [];
     try {
-        const { data, error } = await db.from('users').select('kelas'); if (error) throw error;
-        const kelasSet = new Set(); data.forEach(item => { if(item.kelas) kelasSet.add(item.kelas.trim()); });
-        Array.from(kelasSet).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).forEach(k => { const opt = document.createElement('option'); opt.value = k; opt.textContent = k; filterSelect.appendChild(opt); });
+        const { data, error } = await db.from('users').select('kelas');
+        if (!error && data) {
+            dbClasses = parseClassListInput(data.map(item => item.kelas));
+        }
     } catch (e) { console.error("Gagal memuat filter kelas:", e); }
+    const merged = parseClassListInput([...configured, ...dbClasses]).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+    filterSelect.innerHTML = '<option value="ALL">Pilih Kelas Pantau</option>';
+    merged.forEach(k => {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = k;
+        filterSelect.appendChild(opt);
+    });
+    if (prevValue && Array.from(filterSelect.options).some(o => o.value === prevValue)) {
+        filterSelect.value = prevValue;
+    }
 }
 
 
 
+let studentUnlockPollTimer = null;
+
 function listenForAdminCommands() {
-    // A. Perintah Buka Kunci (Unlock)
-    monitorChannel.on('broadcast', { event: 'command-unlock' }, (data) => { if (data.payload.targetUserId === user.id) forceUnlockLocally(); });
-    // B. Perintah AKTIFKAN Kamera & Monitoring
-    monitorChannel.on('broadcast', { event: 'force-camera-on' }, async (data) => {
-        if (isExamActive) {isMonitoringEnabled = true; 
-            try {const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 120 }, height: { ideal: 90 }, frameRate: { max: 10 } } });
-                window.localStream = stream; 
-                const selfVideo = document.getElementById('self-video'); 
-                selfVideo.srcObject = stream; selfVideo.parentElement.classList.remove('hidden-element'); // TAMPILKAN UI KAMERA
-                startStudentBroadcast(); 
-                console.log("Monitoring diaktifkan oleh Admin.");
-            } catch (e) { console.error("Gagal akses kamera:", e); }
+    if (isMassCapacityMode()) {
+        if (studentUnlockPollTimer) {
+            clearInterval(studentUnlockPollTimer);
+            studentUnlockPollTimer = null;
         }
-    });
+        return;
+    }
+    const ch = ensureMonitorChannelSubscribed();
+    if (!ch) return;
 
-    // C. Perintah MATIKAN Kamera & Monitoring (TOTAL)
-    monitorChannel.on('broadcast', { event: 'force-camera-off' }, (data) => {
-        if (isExamActive) {
-            isMonitoringEnabled = false; // STOP KIRIM SNAPSHOT
-            if (window.localStream) { window.localStream.getTracks().forEach(t => t.stop()); window.localStream = null; }
-            document.getElementById('self-video').parentElement.classList.add('hidden-element'); // SEMBUNYIKAN UI KAMERA
-            // Beritahu Admin untuk menghapus kartu siswa ini dari grid
-            monitorChannel.send({ type: 'broadcast', event: 'remove-card', payload: { userId: user.id.replace(/[^a-zA-Z0-9]/g, '') } });
-            console.log("Monitoring dimatikan total oleh Admin."); } });
+    if (!monitorCommandListenersBound) {
+        monitorCommandListenersBound = true;
+        // A. Perintah Buka Kunci (Unlock)
+        ch.on('broadcast', { event: 'command-unlock' }, (data) => { if (data.payload.targetUserId === user.id) forceUnlockLocally(); });
+        // B. Perintah AKTIFKAN Kamera & Monitoring
+        ch.on('broadcast', { event: 'force-camera-on' }, async (data) => {
+            if (isMassCapacityMode()) return;
+            if (isExamActive) {
+                isMonitoringEnabled = true;
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 120 }, height: { ideal: 90 }, frameRate: { max: 10 } } });
+                    window.localStream = stream;
+                    const selfVideo = document.getElementById('self-video');
+                    selfVideo.srcObject = stream;
+                    selfVideo.parentElement.classList.remove('hidden-element'); // TAMPILKAN UI KAMERA
+                    startStudentBroadcast();
+                    console.log("Monitoring diaktifkan oleh Admin.");
+                } catch (e) { console.error("Gagal akses kamera:", e); }
+            }
+        });
 
-    // D. TAMBAHAN: Perintah Berhenti Paksa
-    monitorChannel.on('broadcast', { event: 'force-stop-exam' }, (data) => {
-        const activeState = JSON.parse(localStorage.getItem('active_exam_state')); 
-       // Cek apakah siswa sedang ujian DAN ID ujiannya cocok dengan yang dimatikan admin
-        if (isExamActive && activeState && activeState.examId === data.payload.examId) {
-            showNotify("Ujian di akhiri oleh pengawas","info");
-            finishExam();} });
+        // C. Perintah MATIKAN Kamera & Monitoring (TOTAL)
+        ch.on('broadcast', { event: 'force-camera-off' }, (data) => {
+            if (isExamActive) {
+                isMonitoringEnabled = false; // STOP KIRIM SNAPSHOT
+                if (window.localStream) { window.localStream.getTracks().forEach(t => t.stop()); window.localStream = null; }
+                document.getElementById('self-video').parentElement.classList.add('hidden-element'); // SEMBUNYIKAN UI KAMERA
+                // Beritahu Admin untuk menghapus kartu siswa ini dari grid
+                safeMonitorSend('remove-card', { userId: user.id.replace(/[^a-zA-Z0-9]/g, '') });
+                console.log("Monitoring dimatikan total oleh Admin.");
+            }
+        });
 
-    // E. Tambahkan Perintah Berhenti Paksa individul
-    monitorChannel.on('broadcast', { event: 'force-stop-individual' }, (data) => {
-       if (data.payload.targetUserId === user.id) {
-        // Jika ID cocok, hentikan ujian tanpa konfirmasi PIN
-           isExamActive = false;
-        showNotify("Ujian Anda telah diakhiri Admin.", "info");
-        // Beri jeda 2 detik agar siswa sempat membaca notifikasi sebelum halaman reload
-        setTimeout(() => {finishExam();}, 2000); }});
+        // D. TAMBAHAN: Perintah Berhenti Paksa
+        ch.on('broadcast', { event: 'force-stop-exam' }, (data) => {
+            const activeState = JSON.parse(localStorage.getItem('active_exam_state'));
+            // Cek apakah siswa sedang ujian DAN ID ujiannya cocok dengan yang dimatikan admin
+            if (isExamActive && activeState && activeState.examId === data.payload.examId) {
+                showNotify("Ujian di akhiri oleh pengawas", "info");
+                finishExam();
+            }
+        });
 
-    // 3. Polling (Cadangan - Hanya aktif jika layar terkunci)
-    setInterval(async () => {
-        if (!document.getElementById('lock-screen').classList.contains('hidden-element')) {
-            try {const { data } = await db.from('live').select('command').eq('id', user.id).maybeSingle();
-                if (data && data.command === 'unlock') { forceUnlockLocally(); await db.from('live').update({ command: null }).eq('id', user.id); }
-            } catch (e) {}
-        }
-    }, 20000); // Cek setiap 20 detik saja sebagai backup
+        // E. Tambahkan Perintah Berhenti Paksa individul
+        ch.on('broadcast', { event: 'force-stop-individual' }, (data) => {
+            if (data.payload.targetUserId === user.id) {
+                // Jika ID cocok, hentikan ujian tanpa konfirmasi PIN
+                isExamActive = false;
+                showNotify("Ujian Anda telah diakhiri Admin.", "info");
+                // Beri jeda 2 detik agar siswa sempat membaca notifikasi sebelum halaman reload
+                setTimeout(() => { finishExam(); }, 2000);
+            }
+        });
+    }
+
+    // 3. Polling (Cadangan - Hanya aktif jika layar terkunci & bukan Mode Massal)
+    if (!studentUnlockPollTimer) {
+        studentUnlockPollTimer = setInterval(async () => {
+            if (isMassCapacityMode()) return;
+            if (!document.getElementById('lock-screen').classList.contains('hidden-element')) {
+                try {
+                    const { data } = await db.from('live').select('command').eq('id', user.id).maybeSingle();
+                    if (data && data.command === 'unlock') { forceUnlockLocally(); await db.from('live').update({ command: null }).eq('id', user.id); }
+                } catch (e) {}
+            }
+        }, 20000); // Cek setiap 20 detik saja sebagai backup
+    }
 }
 
 // Fungsi Admin untuk mengakhiri ujian siswa secara individu
 async function remoteFinishStudent(studentId, studentName) {
+    if (isMassCapacityMode()) {
+        showNotify("Mode Massal aktif: kontrol jarak jauh nonaktif. Gunakan PIN Pengawas pada perangkat siswa.", "info");
+        return;
+    }
     if (await showConfirm(`Paksa akhiri ujian untuk ${studentName}?\nSiswa akan langsung diarahkan ke halaman utama dan kamera dimatikan.`, "Akhiri Ujian Siswa")) {
         // Kirim broadcast khusus ke ID siswa tersebut
-        monitorChannel.send({ type: 'broadcast', event: 'force-stop-individual', payload: { targetUserId: studentId } });
+        safeMonitorSend('force-stop-individual', { targetUserId: studentId });
         // Opsional: Update status di database agar sinkron
         db.from('live').update({ lastStatus: 'DIHENTIKAN ADMIN', isLocked: false }).eq('id', studentId);
         showNotify(`Perintah Force Finish dikirim ke ${studentName}`, "info");
@@ -5347,9 +6229,13 @@ function forceUnlockLocally() {
 }
 
 async function remoteUnlockStudent(studentId) {
+    if (isMassCapacityMode()) {
+        showNotify("Mode Massal aktif: buka kunci dilakukan langsung di perangkat siswa menggunakan PIN Pengawas.", "info");
+        return;
+    }
     if (await showConfirm("Buka akses kunci layar siswa ini?", "Buka Kunci Siswa")) {
-        monitorChannel.send({ type: 'broadcast', event: 'command-unlock', payload: { targetUserId: studentId } }); // Kirim perintah unlock via broadcast agar instan
-        db.from('live').update({ command: 'unlock', isLocked: false, v: 0 }).eq('id', studentId); showNotify("Perintah buka kunci dikirim.","info"); // Backup via database
+        safeMonitorSend('command-unlock', { targetUserId: studentId }); // Kirim perintah unlock via broadcast agar instan
+        db.from('live').update({ command: 'unlock', isLocked: false, v: 0 }).eq('id', studentId); showNotify("Perintah buka kunci dikirim.", "info"); // Backup via database
     }
 }
 
@@ -5372,6 +6258,8 @@ function startCleanupService() {
     if (cleanupServiceTimer) return;
     cleanupServiceTimer = setInterval(async () => {
         try {
+            if (typeof currentRole === 'undefined' || currentRole !== 'admin') return;
+            if (isMassCapacityMode()) return;
             if (window.__REQUIRES_NPSN__ && !window.__ACTIVE_SCHOOL__) return;
             const fiveMinutesAgo = new Date(Date.now() - (5 * 60 * 1000)).toISOString();
             await cleanupLiveRows(fiveMinutesAgo);
@@ -5899,6 +6787,6 @@ function showNotify(msg, type = 'info') {
 function closeNotify() {document.getElementById('custom-alert').classList.add('hidden-element');document.body.classList.remove('modal-open'); }
 
 </script>
-<script src="/js/teacher-portal.js?v=20261206a"></script>
+<script src="/js/teacher-portal.js?v=20261206c"></script>
 </body>
 </html>
