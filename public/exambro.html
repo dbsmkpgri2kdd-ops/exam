@@ -28,7 +28,7 @@
     <meta name="theme-color" content="#0f172a">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="application-name" content="PRIDA EXAMBRO">
-    <link rel="manifest" href="manifest.json">
+    <link rel="manifest" href="/manifest.json">
     
     <!-- Scripts & Libraries -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -246,9 +246,30 @@
                     </div>
                     <h1 class="text-2xl font-black text-slate-900 tracking-tight">PRIDA <span class="text-indigo-600">EXAMBRO</span></h1>
                     <p class="text-xs font-medium text-slate-500 mt-1">Portal Ujian &amp; Evaluasi Pembelajaran Digital</p>
+                    <div id="login-school-banner" class="hidden-element mt-3 px-3.5 py-2.5 bg-indigo-50 border border-indigo-200 rounded-xl text-left flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <p class="text-[10px] font-extrabold text-indigo-600 uppercase tracking-wider">Portal Sekolah Terverifikasi</p>
+                            <p id="login-school-banner-name" class="text-xs font-black text-slate-900 truncate"></p>
+                            <p id="login-school-banner-meta" class="text-[10px] font-semibold text-slate-600 truncate"></p>
+                        </div>
+                        <button type="button" id="login-school-change-btn" onclick="clearSelectedPublicSchool()" class="px-2.5 py-1 bg-white border border-indigo-200 rounded-lg text-[10px] font-bold text-indigo-700 hover:bg-indigo-100 shrink-0">Ganti NPSN</button>
+                    </div>
                 </div>
 
                 <div class="p-7 space-y-5">
+                    <div id="login-npsn-search-wrap" class="hidden-element space-y-3 bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                        <div>
+                            <p class="text-xs font-extrabold text-slate-900">Cari Sekolah dengan NPSN</p>
+                            <p class="text-[11px] text-slate-500 mt-0.5">Untuk keamanan data, masukkan NPSN sekolah Anda terlebih dahulu sebelum memuat data siswa atau guru.</p>
+                        </div>
+                        <div class="flex gap-2">
+                            <input type="text" id="login-npsn-input" inputmode="numeric" maxlength="20" onkeydown="if(event.key==='Enter') searchSchoolByNpsn()" class="flex-1 min-w-0 bg-white px-3.5 py-3 rounded-xl border border-slate-200 text-sm font-mono font-bold text-slate-800 outline-none focus:border-indigo-500 transition-all" placeholder="Masukkan NPSN (misal: 20321849)">
+                            <button type="button" id="btn-search-npsn" onclick="searchSchoolByNpsn()" class="px-4 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shrink-0 shadow-md shadow-indigo-600/20 transition-all">Cari</button>
+                        </div>
+                        <p id="login-npsn-error" class="hidden-element text-[11px] font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></p>
+                    </div>
+
+                    <div id="login-auth-forms-wrap" class="space-y-5">
                     <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl gap-1">
                         <button type="button" onclick="setRole('student')" id="role-std" class="py-2.5 text-xs font-bold rounded-lg bg-white shadow-sm text-indigo-700 transition-all">Siswa</button>
                         <button type="button" onclick="setRole('teacher')" id="role-tch" class="py-2.5 text-xs font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all">Guru (belajar.id)</button>
@@ -278,6 +299,8 @@
                             <button type="button" id="btn-tab-teacher-register" onclick="toggleTeacherAuthMode('register')" class="py-2 text-xs font-bold rounded-lg text-slate-500 hover:text-slate-800">Daftar (belajar.id)</button>
                         </div>
 
+                        <div id="teacher-reg-pending-banner" class="hidden-element bg-amber-50 border border-amber-200 rounded-xl p-3 text-[11px] text-amber-900 font-medium"></div>
+
                         <div id="teacher-login-form" class="space-y-3.5">
                             <div>
                                 <label class="block text-[11px] font-bold text-slate-600 mb-1.5 ml-0.5">Email Akun belajar.id</label>
@@ -291,6 +314,12 @@
                         </div>
 
                         <div id="teacher-register-form" class="hidden-element space-y-3 max-h-[52vh] overflow-y-auto pr-1">
+                            <div id="teacher-reg-school-wrap" class="hidden-element bg-indigo-50/70 border border-indigo-200 rounded-xl p-2.5">
+                                <input type="hidden" id="teacher-reg-school">
+                                <p class="text-[10px] font-bold text-indigo-700 uppercase">Sekolah Tujuan (Terverifikasi NPSN)</p>
+                                <p id="teacher-reg-school-display" class="text-xs font-extrabold text-slate-900 mt-0.5"></p>
+                                <p class="text-[10px] text-amber-700 font-semibold mt-0.5">Pendaftaran guru memerlukan persetujuan Admin Pengelola sekolah.</p>
+                            </div>
                             <div>
                                 <label class="block text-[11px] font-bold text-slate-600 mb-1 ml-0.5">Nama Lengkap &amp; Gelar</label>
                                 <input type="text" id="teacher-reg-name" class="w-full bg-slate-50 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-indigo-500" placeholder="Contoh: Siti Rahayu, S.Pd.">
@@ -322,6 +351,7 @@
                             </div>
                             <button type="button" id="btn-teacher-reg-submit" onclick="handleTeacherRegister()" class="w-full bg-emerald-600 text-white py-3.5 rounded-xl font-bold text-xs tracking-wide hover:bg-emerald-700 transition-all">Daftar dengan belajar.id</button>
                         </div>
+                    </div>
                     </div>
 
                     <div id="student-apk-download-box" class="hidden-element pt-1">
@@ -360,8 +390,16 @@
 
                     <!-- FORM ADMIN PENGELOLA -->
                     <div id="admin-manager-login-box" class="space-y-4">
+                        <div id="adm-mgr-school-banner" class="hidden-element bg-indigo-50 border border-indigo-200 rounded-xl p-3.5 flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <p class="text-[10px] font-extrabold text-indigo-600 uppercase tracking-wider">Link Khusus Admin Sekolah</p>
+                                <p id="adm-mgr-school-name" class="text-xs font-black text-slate-900 truncate"></p>
+                                <p id="adm-mgr-school-meta" class="text-[10px] text-slate-600 truncate"></p>
+                            </div>
+                            <span class="px-2 py-1 bg-white border border-indigo-200 rounded-lg text-[10px] font-bold text-indigo-700 shrink-0">Terkunci</span>
+                        </div>
                         <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-[11px] text-slate-600">
-                            <strong class="text-slate-800">Admin Pengelola (Administrator):</strong> Mengelola jadwal ujian, live monitoring siswa, database siswa, dan mengambil soal terpublikasi dari guru. Wajib login dengan akun <span class="font-semibold text-indigo-700">belajar.id</span>.
+                            <strong class="text-slate-800">Admin Pengelola Sekolah:</strong> Mengelola sekolah masing-masing, persetujuan akun guru, jadwal ujian, live monitoring siswa, dan database siswa. Wajib login dengan akun <span class="font-semibold text-indigo-700">belajar.id</span>.
                         </div>
                         <div>
                             <label class="block text-[11px] font-bold text-slate-600 mb-1.5 ml-0.5">Email Akun belajar.id</label>
@@ -473,15 +511,23 @@
                     </span>
                     <span id="admin-teacher-bank-badge" class="text-[11px] font-mono font-bold text-indigo-600">0</span>
                 </button>
+                <button onclick="switchTab('school-teachers')" id="tab-btn-school-teachers" class="sidebar-item justify-between">
+                    <span class="flex items-center gap-3">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                        Guru Sekolah
+                    </span>
+                    <span id="admin-pending-teacher-badge" class="hidden-element px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-mono font-black">0</span>
+                </button>
             </nav>
 
             <div class="p-6 mt-auto border-t border-slate-100">
-                <div class="bg-indigo-50 rounded-2xl p-5 mb-6">
-                    <div class="flex items-center gap-2 mb-2">
+                <div class="bg-indigo-50 rounded-2xl p-4 mb-5 space-y-1.5">
+                    <div class="flex items-center gap-2">
                         <span class="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></span>
                         <span class="text-[10px] font-bold text-indigo-900 uppercase tracking-tight">Cloud Connected</span>
                     </div>
-                    <p class="text-[10px] text-indigo-600 font-semibold leading-relaxed">Sistem terenkripsi via Supabase Realtime.</p>
+                    <p id="admin-sidebar-school-name" class="text-xs font-extrabold text-slate-900 truncate">Semua Sekolah</p>
+                    <button type="button" id="admin-copy-portal-link-btn" onclick="copyCurrentSchoolPortalLinks()" class="hidden-element text-[10px] font-bold text-indigo-700 hover:underline">Salin Link Portal Siswa &amp; Guru</button>
                 </div>
                 <button onclick="logoutAdminManager()" class="sidebar-item text-rose-500 hover:bg-rose-50 hover:text-rose-600 font-bold transition-all">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
@@ -841,8 +887,49 @@
                     <div id="admin-teacher-bank-list" class="grid grid-cols-1 gap-4"></div>
                 </div>
 
+                <!-- SECTION 5: KELOLA GURU SEKOLAH & PERSETUJUAN (KHUSUS ADMIN PENGELOLA SEKOLAH) -->
+                <div id="section-school-teachers" class="hidden-element scale-up space-y-6">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div>
+                            <h2 class="text-2xl font-black text-slate-900">Kelola Guru &amp; Persetujuan Akun</h2>
+                            <p id="admin-school-teachers-subtitle" class="text-xs text-slate-500 mt-1">Tambahkan guru sekolah Anda atau setujui pendaftaran guru belajar.id yang masuk.</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <input type="text" id="admin-teacher-search" oninput="renderAdminSchoolTeachers()" placeholder="Cari nama, email belajar.id, mapel..." class="flex-1 md:w-64 px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs outline-none focus:border-indigo-500">
+                            <button type="button" onclick="openAdminTeacherModal()" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all whitespace-nowrap">+ Tambah Guru</button>
+                        </div>
+                    </div>
 
+                    <div id="admin-school-teacher-stats" class="grid grid-cols-1 sm:grid-cols-3 gap-4"></div>
 
+                    <div id="admin-pending-teachers-card" class="hidden-element bg-amber-50/70 border border-amber-200 rounded-2xl p-5 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h3 class="text-sm font-extrabold text-amber-950">Permintaan Pendaftaran Guru Menunggu Persetujuan</h3>
+                                <p class="text-[11px] text-amber-800">Guru baru yang mendaftar mandiri melalui portal sekolah perlu disetujui sebelum dapat login.</p>
+                            </div>
+                        </div>
+                        <div id="admin-pending-teachers-list" class="space-y-2.5"></div>
+                    </div>
+
+                    <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                                    <tr>
+                                        <th class="px-5 py-3.5">Nama Guru</th>
+                                        <th class="px-5 py-3.5">Email belajar.id</th>
+                                        <th class="px-5 py-3.5">Mata Pelajaran</th>
+                                        <th class="px-5 py-3.5">Status</th>
+                                        <th class="px-5 py-3.5 text-center">Bank Soal</th>
+                                        <th class="px-5 py-3.5 text-right">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-school-teachers-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
 
             </div>
         </main>
@@ -856,6 +943,49 @@
                 <button type="button" onclick="closeModal('modal-admin-preview-pkg')" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg">Tutup</button>
             </div>
             <div id="admin-preview-pkg-body" class="flex-1 overflow-y-auto py-4 space-y-3"></div>
+        </div>
+    </div>
+
+    <!-- MODAL CRUD GURU SEKOLAH (ADMIN PENGELOLA) -->
+    <div id="modal-admin-teacher" class="hidden-element fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[99999] flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-2xl p-6 shadow-2xl border border-slate-200">
+            <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+                <h3 id="modal-admin-teacher-title" class="text-lg font-extrabold text-slate-900">Tambah Guru Sekolah</h3>
+                <button type="button" onclick="closeModal('modal-admin-teacher')" class="text-xs font-bold text-slate-400 hover:text-slate-700">Tutup</button>
+            </div>
+            <input type="hidden" id="admin-teacher-edit-id">
+            <div class="space-y-3.5">
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Nama Lengkap &amp; Gelar</label>
+                    <input type="text" id="admin-teacher-name" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500" placeholder="Contoh: Siti Rahayu, S.Pd.">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Email Akun belajar.id</label>
+                    <input type="email" id="admin-teacher-email" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500" placeholder="nama@guru.smk.belajar.id">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Mata Pelajaran</label>
+                        <input type="text" id="admin-teacher-subject" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500" placeholder="Informatika">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">NIP (Opsional)</label>
+                        <input type="text" id="admin-teacher-nip" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500" placeholder="1988...">
+                    </div>
+                </div>
+                <div>
+                    <label id="admin-teacher-pwd-label" class="block text-[11px] font-bold text-slate-600 mb-1">Password Awal (Min. 6 karakter)</label>
+                    <input type="password" id="admin-teacher-pwd" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500" placeholder="Minimal 6 karakter">
+                </div>
+                <label id="admin-teacher-active-wrap" class="flex items-center gap-2.5 pt-1 cursor-pointer">
+                    <input type="checkbox" id="admin-teacher-active" checked class="w-4 h-4 accent-indigo-600">
+                    <span class="text-xs font-semibold text-slate-700">Akun guru aktif</span>
+                </label>
+            </div>
+            <div class="flex justify-end gap-2.5 mt-6">
+                <button type="button" onclick="closeModal('modal-admin-teacher')" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold hover:bg-slate-200">Batal</button>
+                <button type="button" id="btn-admin-save-teacher" onclick="saveAdminTeacher()" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700">Simpan Guru</button>
+            </div>
         </div>
     </div>
 
@@ -890,6 +1020,7 @@
                     <p id="teacher-header-name" class="text-xs font-bold text-slate-900 truncate">Nama Guru</p>
                     <p id="teacher-header-email" class="text-[11px] font-mono text-indigo-700 truncate mt-0.5">guru@belajar.id</p>
                     <p id="teacher-header-subject" class="text-[11px] text-slate-500 mt-1 truncate">Mata Pelajaran</p>
+                    <p id="teacher-header-school" class="text-[11px] font-bold text-emerald-700 mt-1 truncate"></p>
                 </div>
                 <button type="button" onclick="logoutTeacher()" class="sidebar-item text-rose-600 hover:bg-rose-50 hover:text-rose-700 font-bold">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
@@ -1282,13 +1413,17 @@
 
             <nav class="flex-1 px-5 py-6 space-y-1.5">
                 <p class="px-3 text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">Panel Pemilik</p>
-                <button type="button" onclick="switchSuperAdminTab('teachers')" id="sa-tab-teachers" class="w-full flex items-center justify-between px-4 py-3 rounded-xl text-xs font-bold bg-indigo-600 text-white transition-all">
-                    <span>Kelola Pengguna Guru</span>
-                    <span id="sa-badge-teachers" class="font-mono text-[11px] opacity-80">0</span>
+                <button type="button" onclick="switchSuperAdminTab('schools')" id="sa-tab-schools" class="w-full flex items-center justify-between px-4 py-3 rounded-xl text-xs font-bold bg-indigo-600 text-white transition-all">
+                    <span>Kelola Sekolah &amp; Link</span>
+                    <span id="sa-badge-schools" class="font-mono text-[11px] opacity-80">0</span>
                 </button>
                 <button type="button" onclick="switchSuperAdminTab('admins')" id="sa-tab-admins" class="w-full flex items-center justify-between px-4 py-3 rounded-xl text-xs font-bold text-slate-300 hover:bg-slate-800 transition-all">
                     <span>Kelola Admin Pengelola</span>
                     <span id="sa-badge-admins" class="font-mono text-[11px] opacity-80">0</span>
+                </button>
+                <button type="button" onclick="switchSuperAdminTab('teachers')" id="sa-tab-teachers" class="w-full flex items-center justify-between px-4 py-3 rounded-xl text-xs font-bold text-slate-300 hover:bg-slate-800 transition-all">
+                    <span>Kelola Pengguna Guru</span>
+                    <span id="sa-badge-teachers" class="font-mono text-[11px] opacity-80">0</span>
                 </button>
                 <button type="button" onclick="switchSuperAdminTab('setting')" id="sa-tab-setting" class="w-full flex items-center justify-between px-4 py-3 rounded-xl text-xs font-bold text-slate-300 hover:bg-slate-800 transition-all">
                     <span>Setting Sistem &amp; APK</span>
@@ -1298,7 +1433,7 @@
             <div class="p-5 border-t border-slate-800 space-y-3">
                 <div class="bg-slate-800/80 rounded-xl p-3.5">
                     <p class="text-[10px] text-slate-400 uppercase font-bold">Hak Akses Pemilik</p>
-                    <p class="text-xs text-slate-200 mt-1 font-medium">Mengelola akun guru, admin pengelola, dan konfigurasi inti aplikasi.</p>
+                    <p class="text-xs text-slate-200 mt-1 font-medium">Mengelola multi-sekolah, Supabase per sekolah, admin pengelola, dan konfigurasi inti aplikasi.</p>
                 </div>
                 <button type="button" onclick="logoutSuperAdmin()" class="w-full py-3 rounded-xl bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 text-xs font-bold transition-all">
                     Sign Out Pemilik
@@ -1314,7 +1449,7 @@
                     <button type="button" onclick="toggleSuperAdminSidebar()" class="lg:hidden p-2 bg-slate-100 rounded-xl text-slate-600">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
                     </button>
-                    <h2 id="sa-page-title" class="text-base md:text-lg font-extrabold text-slate-900">Kelola Pengguna Guru</h2>
+                    <h2 id="sa-page-title" class="text-base md:text-lg font-extrabold text-slate-900">Kelola Sekolah &amp; Link</h2>
                 </div>
                 <div class="flex items-center gap-3">
                     <div class="text-right">
@@ -1325,14 +1460,35 @@
             </header>
 
             <div class="p-4 md:p-10 space-y-8">
+                <!-- SECTION 0: CRUD SEKOLAH, SUPABASE PER SEKOLAH & LINK KHUSUS ADMIN -->
+                <section id="sa-section-schools" class="space-y-6">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div>
+                            <h3 class="text-2xl font-extrabold text-slate-900">Manajemen Sekolah &amp; Koneksi Supabase</h3>
+                            <p class="text-xs text-slate-500 mt-1">Tambahkan profil lengkap sekolah, atur Supabase per sekolah, dan buat link khusus Admin Pengelola serta Portal Siswa/Guru.</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <input type="text" id="sa-school-search" oninput="renderSuperAdminSchools()" placeholder="Cari sekolah, NPSN, kota, atau slug..." class="px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs w-64 outline-none focus:border-indigo-500">
+                            <button type="button" onclick="openSaSchoolModal()" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all">+ Tambah Sekolah</button>
+                        </div>
+                    </div>
+
+                    <div id="sa-school-stats" class="grid grid-cols-1 sm:grid-cols-4 gap-4"></div>
+
+                    <div id="sa-schools-list" class="grid grid-cols-1 gap-4"></div>
+                </section>
+
                 <!-- SECTION 1: CRUD PENGGUNA GURU -->
-                <section id="sa-section-teachers" class="space-y-6">
+                <section id="sa-section-teachers" class="hidden-element space-y-6">
                     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
                         <div>
                             <h3 class="text-2xl font-extrabold text-slate-900">Manajemen Pengguna Guru</h3>
-                            <p class="text-xs text-slate-500 mt-1">Tambah, ubah, atur ulang password, atau hapus akun guru (email belajar.id).</p>
+                            <p class="text-xs text-slate-500 mt-1">Lihat seluruh guru lintas sekolah, status persetujuan, atau kelola akun guru.</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-3">
+                            <select id="sa-teacher-school-filter" onchange="renderSuperAdminTeachers()" class="px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500">
+                                <option value="">Semua Sekolah</option>
+                            </select>
                             <input type="text" id="sa-teacher-search" oninput="renderSuperAdminTeachers()" placeholder="Cari nama, email belajar.id, mapel..." class="px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs w-64 outline-none focus:border-indigo-500">
                             <button type="button" onclick="openSaTeacherModal()" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all">+ Tambah Guru</button>
                         </div>
@@ -1347,9 +1503,10 @@
                                     <tr>
                                         <th class="px-5 py-3.5">Nama Guru</th>
                                         <th class="px-5 py-3.5">Email belajar.id</th>
-                                        <th class="px-5 py-3.5">Mata Pelajaran</th>
-                                        <th class="px-5 py-3.5">NIP</th>
-                                        <th class="px-5 py-3.5 text-center">Bank Soal</th>
+                                        <th class="px-5 py-3.5">Sekolah</th>
+                                        <th class="px-5 py-3.5">Mapel</th>
+                                        <th class="px-5 py-3.5">Status</th>
+                                        <th class="px-5 py-3.5 text-center">Soal</th>
                                         <th class="px-5 py-3.5 text-right">Aksi</th>
                                     </tr>
                                 </thead>
@@ -1363,11 +1520,14 @@
                 <section id="sa-section-admins" class="hidden-element space-y-6">
                     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
                         <div>
-                            <h3 class="text-2xl font-extrabold text-slate-900">Manajemen Admin Pengelola</h3>
-                            <p class="text-xs text-slate-500 mt-1">Kelola akun Administrator yang bertugas mengoperasikan jadwal ujian, monitoring siswa, dan mengambil soal guru.</p>
+                            <h3 class="text-2xl font-extrabold text-slate-900">Manajemen Admin Pengelola Sekolah</h3>
+                            <p class="text-xs text-slate-500 mt-1">Setiap Admin Pengelola terikat ke satu sekolah dan hanya dapat mengelola guru, siswa, serta jadwal ujian sekolahnya.</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-3">
-                            <input type="text" id="sa-admin-search" oninput="renderSuperAdminAdmins()" placeholder="Cari nama atau email belajar.id..." class="px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs w-64 outline-none focus:border-indigo-500">
+                            <select id="sa-admin-school-filter" onchange="renderSuperAdminAdmins()" class="px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500">
+                                <option value="">Semua Sekolah</option>
+                            </select>
+                            <input type="text" id="sa-admin-search" oninput="renderSuperAdminAdmins()" placeholder="Cari nama, email, atau sekolah..." class="px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs w-64 outline-none focus:border-indigo-500">
                             <button type="button" onclick="openSaAdminModal()" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all">+ Tambah Admin Pengelola</button>
                         </div>
                     </div>
@@ -1381,6 +1541,7 @@
                                     <tr>
                                         <th class="px-5 py-3.5">Nama Administrator</th>
                                         <th class="px-5 py-3.5">Email belajar.id</th>
+                                        <th class="px-5 py-3.5">Sekolah</th>
                                         <th class="px-5 py-3.5">Status Akun</th>
                                         <th class="px-5 py-3.5">Diperbarui</th>
                                         <th class="px-5 py-3.5 text-right">Aksi</th>
@@ -1573,6 +1734,12 @@
             <input type="hidden" id="sa-teacher-edit-id">
             <div class="space-y-3.5">
                 <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Sekolah</label>
+                    <select id="sa-teacher-school" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:border-indigo-500">
+                        <option value="">(Tanpa Sekolah / Umum)</option>
+                    </select>
+                </div>
+                <div>
                     <label class="block text-[11px] font-bold text-slate-600 mb-1">Nama Lengkap &amp; Gelar</label>
                     <input type="text" id="sa-teacher-name" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500" placeholder="Contoh: Budi Santoso, S.Pd.">
                 </div>
@@ -1590,9 +1757,19 @@
                         <input type="text" id="sa-teacher-nip" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500" placeholder="1988...">
                     </div>
                 </div>
-                <div>
-                    <label id="sa-teacher-pwd-label" class="block text-[11px] font-bold text-slate-600 mb-1">Password Awal (Min. 6 karakter)</label>
-                    <input type="password" id="sa-teacher-pwd" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500" placeholder="Minimal 6 karakter">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Status Persetujuan</label>
+                        <select id="sa-teacher-approval" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold outline-none focus:border-indigo-500">
+                            <option value="approved">Disetujui</option>
+                            <option value="pending">Menunggu</option>
+                            <option value="rejected">Ditolak</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label id="sa-teacher-pwd-label" class="block text-[11px] font-bold text-slate-600 mb-1">Password Awal (Min. 6)</label>
+                        <input type="password" id="sa-teacher-pwd" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500" placeholder="Min. 6 karakter">
+                    </div>
                 </div>
             </div>
             <div class="flex justify-end gap-2.5 mt-6">
@@ -1611,6 +1788,12 @@
             </div>
             <input type="hidden" id="sa-admin-edit-id">
             <div class="space-y-3.5">
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Sekolah yang Dikelola</label>
+                    <select id="sa-admin-school" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:border-indigo-500">
+                        <option value="">Pilih Sekolah...</option>
+                    </select>
+                </div>
                 <div>
                     <label class="block text-[11px] font-bold text-slate-600 mb-1">Nama Lengkap Administrator</label>
                     <input type="text" id="sa-admin-name" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500" placeholder="Contoh: Operator CBT">
@@ -1632,6 +1815,111 @@
             <div class="flex justify-end gap-2.5 mt-6">
                 <button type="button" onclick="closeModal('modal-sa-admin')" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold hover:bg-slate-200">Batal</button>
                 <button type="button" id="btn-sa-save-admin" onclick="saveSaAdmin()" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700">Simpan Admin</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL CRUD SEKOLAH & SUPABASE PER SEKOLAH (SUPER ADMIN) -->
+    <div id="modal-sa-school" class="hidden-element fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[99999] flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-2xl rounded-2xl p-6 shadow-2xl border border-slate-200 max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100 shrink-0">
+                <h3 id="modal-sa-school-title" class="text-lg font-extrabold text-slate-900">Tambah Profil Sekolah</h3>
+                <button type="button" onclick="closeModal('modal-sa-school')" class="text-xs font-bold text-slate-400 hover:text-slate-700">Tutup</button>
+            </div>
+            <input type="hidden" id="sa-school-edit-id">
+            <div class="flex-1 overflow-y-auto pr-1 space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Nama Lengkap Sekolah *</label>
+                        <input type="text" id="sa-school-name" oninput="onSaSchoolNameInput()" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500" placeholder="Contoh: SMK PGRI 2 Kendal">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Kode Link Khusus Sekolah (Slug) *</label>
+                        <input type="text" id="sa-school-slug" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono outline-none focus:border-indigo-500" placeholder="smk-pgri-2-kendal">
+                        <p class="text-[10px] text-slate-500 mt-1">Dipakai di URL <span class="font-mono text-indigo-700">/admin?school=kode</span></p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Jenjang</label>
+                        <select id="sa-school-level" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold outline-none focus:border-indigo-500">
+                            <option value="SMK">SMK</option>
+                            <option value="SMA">SMA</option>
+                            <option value="MA">MA</option>
+                            <option value="SMP">SMP</option>
+                            <option value="MTs">MTs</option>
+                            <option value="SD">SD / MI</option>
+                            <option value="Lainnya">Lainnya</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">NPSN Sekolah *</label>
+                        <input type="text" id="sa-school-npsn" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono outline-none focus:border-indigo-500" placeholder="20321849">
+                        <p class="text-[10px] text-slate-500 mt-1">Dipakai Siswa &amp; Guru untuk verifikasi sekolah saat login.</p>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Kabupaten / Kota</label>
+                        <input type="text" id="sa-school-city" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500" placeholder="Kendal">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Kepala Sekolah</label>
+                        <input type="text" id="sa-school-principal" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500" placeholder="Nama Kepala Sekolah">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Email Sekolah</label>
+                        <input type="email" id="sa-school-email" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500" placeholder="info@sekolah.sch.id">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">No. Telepon</label>
+                        <input type="text" id="sa-school-phone" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500" placeholder="(0294) ...">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Alamat Lengkap Sekolah</label>
+                        <input type="text" id="sa-school-address" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500" placeholder="Jl. ...">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">URL Logo Sekolah (Opsional)</label>
+                        <input type="url" id="sa-school-logo" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:border-indigo-500" placeholder="https://.../logo.png">
+                    </div>
+                </div>
+
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <p class="text-xs font-extrabold text-slate-900">Setting Supabase Sekolah Ini</p>
+                            <p class="text-[10px] text-slate-500">Gunakan project Supabase masing-masing sekolah atau pakai konfigurasi default sistem.</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span id="sa-school-supabase-status" class="text-[11px] font-bold text-slate-500"></span>
+                            <button type="button" onclick="fillDefaultSupabaseInSchoolModal()" class="px-2.5 py-1 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg text-[10px] font-bold text-slate-700">Pakai Default</button>
+                            <button type="button" onclick="testSaSchoolSupabase()" class="px-2.5 py-1 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 rounded-lg text-[10px] font-bold text-emerald-700">Tes Koneksi</button>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Supabase Project URL *</label>
+                        <input type="url" id="sa-school-supabase-url" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl font-mono text-xs outline-none focus:border-indigo-500" placeholder="https://xxxx.supabase.co">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Supabase Anon Public Key *</label>
+                        <textarea id="sa-school-supabase-key" rows="2" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl font-mono text-xs outline-none focus:border-indigo-500" placeholder="eyJhbGciOi..."></textarea>
+                    </div>
+                </div>
+
+                <label class="flex items-center gap-2.5 pt-1 cursor-pointer">
+                    <input type="checkbox" id="sa-school-active" checked class="w-4 h-4 accent-indigo-600">
+                    <span class="text-xs font-semibold text-slate-700">Portal sekolah aktif (dapat diakses siswa, guru, dan admin pengelola)</span>
+                </label>
+            </div>
+            <div class="flex justify-end gap-2.5 mt-5 pt-3 border-t border-slate-100 shrink-0">
+                <button type="button" onclick="closeModal('modal-sa-school')" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold hover:bg-slate-200">Batal</button>
+                <button type="button" id="btn-sa-save-school" onclick="saveSaSchool()" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700">Simpan Sekolah</button>
             </div>
         </div>
     </div>
@@ -1902,17 +2190,237 @@ function normalizeExamUrl(rawUrl) {
 const AI_API_ENDPOINT = `${getServerOrigin()}/api/ai/generate-questions`;
 const DEFAULT_SUPABASE_URL = "https://mmxwxeflojxrbakwjvsm.supabase.co";
 const DEFAULT_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1teHd4ZWZsb2p4cmJha3dqdnNtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyNTg0OTQsImV4cCI6MjExMTgzNDQ5NH0.i7yhbENWU_nzWZ2hPjR614ZWa3Hz8wbzqjd1tr9SjqA";
-const SUPABASE_URL = localStorage.getItem("prida_supabase_url") || DEFAULT_SUPABASE_URL;
-const SUPABASE_ANON_KEY = localStorage.getItem("prida_supabase_anon_key") || DEFAULT_SUPABASE_ANON_KEY;
-const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
-const db = supabaseClient;
-const publicData = createCollectionWrapper(db);
+let SUPABASE_URL = localStorage.getItem("prida_supabase_url") || DEFAULT_SUPABASE_URL;
+let SUPABASE_ANON_KEY = localStorage.getItem("prida_supabase_anon_key") || DEFAULT_SUPABASE_ANON_KEY;
+let supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+let db = supabaseClient;
+let publicData = createCollectionWrapper(db);
 const appId = 'exambro-system-2026';
 let isMonitorChannelSubscribed = false;
-const monitorChannel = db.channel('exam-monitoring', { config: { broadcast: { self: false, ack: false } } });
+let monitorChannel = db.channel('exam-monitoring', { config: { broadcast: { self: false, ack: false } } });
 monitorChannel.subscribe((status) => {
     isMonitorChannelSubscribed = (status === 'SUBSCRIBED');
 });
+window.__ACTIVE_SCHOOL__ = null;
+window.__REQUIRES_NPSN__ = false;
+
+function getSchoolApiOrigin() {
+    const host = String(window.location.hostname || '').toLowerCase();
+    return (window.location.protocol === 'file:' || host === 'appassets.androidplatform.net' || host === 'exam-prida.web.app' || host === 'exam-prida.firebaseapp.com')
+        ? 'https://exam-prida.ai.studio'
+        : '';
+}
+
+window.applySchoolSupabaseContext = function (schoolObj) {
+    window.__ACTIVE_SCHOOL__ = schoolObj || null;
+    const nextUrl = (schoolObj && schoolObj.supabaseUrl) ? String(schoolObj.supabaseUrl).trim() : (localStorage.getItem("prida_supabase_url") || DEFAULT_SUPABASE_URL);
+    const nextKey = (schoolObj && schoolObj.supabaseAnonKey) ? String(schoolObj.supabaseAnonKey).trim() : (localStorage.getItem("prida_supabase_anon_key") || DEFAULT_SUPABASE_ANON_KEY);
+    if (!nextUrl || !nextKey) return false;
+    if (nextUrl === SUPABASE_URL && nextKey === SUPABASE_ANON_KEY) return false;
+    try { if (monitorChannel && supabaseClient) supabaseClient.removeChannel(monitorChannel); } catch {}
+    try { if (currentClassChannel && supabaseClient) supabaseClient.removeChannel(currentClassChannel); currentClassChannel = null; } catch {}
+    SUPABASE_URL = nextUrl;
+    SUPABASE_ANON_KEY = nextKey;
+    supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+    db = supabaseClient;
+    publicData = createCollectionWrapper(db);
+    isMonitorChannelSubscribed = false;
+    monitorChannel = db.channel('exam-monitoring', { config: { broadcast: { self: false, ack: false } } });
+    monitorChannel.subscribe((status) => {
+        isMonitorChannelSubscribed = (status === 'SUBSCRIBED');
+    });
+    return true;
+};
+
+window.getInitialPortalRouting = function () {
+    const pathname = String(window.location.pathname || '/');
+    const params = new URLSearchParams(window.location.search || '');
+    const querySchool = String(params.get('school') || '').trim().toLowerCase();
+    const sMatch = pathname.match(/^\/s\/([^/]+)(\/admin)?\/?$/i);
+    const slugFromPath = sMatch ? decodeURIComponent(sMatch[1]).toLowerCase() : '';
+    const isSchoolAdminPath = Boolean(sMatch && sMatch[2]);
+    const isAdminPortalPath = pathname === '/admin' || pathname === '/admin/' || isSchoolAdminPath || window.location.hash === '#admin';
+    return {
+        schoolSlug: querySchool || slugFromPath || '',
+        isAdminPortalPath,
+    };
+};
+
+function clearStudentLoginDropdowns() {
+    const kelasSelect = document.getElementById('select-kelas');
+    const namaSelect = document.getElementById('select-nama');
+    const pwdInput = document.getElementById('user-pwd');
+    if (kelasSelect) kelasSelect.innerHTML = '<option value="">Pilih Kelas</option>';
+    if (namaSelect) namaSelect.innerHTML = '<option value="">Pilih Nama</option>';
+    if (pwdInput) pwdInput.value = '';
+}
+
+function applyVerifiedSchoolGate(schoolObj) {
+    window.__ACTIVE_SCHOOL__ = schoolObj || null;
+    window.__ACTIVE_PORTAL_SCHOOL_SLUG__ = schoolObj ? (schoolObj.slug || '') : '';
+    const regWrap = document.getElementById('teacher-reg-school-wrap');
+    const regHiddenEl = document.getElementById('teacher-reg-school');
+    const regDisplayEl = document.getElementById('teacher-reg-school-display');
+    const banner = document.getElementById('login-school-banner');
+    const bannerName = document.getElementById('login-school-banner-name');
+    const bannerMeta = document.getElementById('login-school-banner-meta');
+    const npsnWrap = document.getElementById('login-npsn-search-wrap');
+    const authFormsWrap = document.getElementById('login-auth-forms-wrap');
+    const npsnErrEl = document.getElementById('login-npsn-error');
+
+    if (npsnErrEl) {
+        npsnErrEl.textContent = '';
+        npsnErrEl.classList.add('hidden-element');
+    }
+
+    if (schoolObj) {
+        window.applySchoolSupabaseContext(schoolObj);
+        if (bannerName) bannerName.textContent = schoolObj.name || 'Sekolah Terdaftar';
+        if (bannerMeta) {
+            const parts = [];
+            if (schoolObj.npsn) parts.push(`NPSN ${schoolObj.npsn}`);
+            if (schoolObj.city) parts.push(schoolObj.city);
+            bannerMeta.textContent = parts.join(' · ');
+        }
+        banner?.classList.remove('hidden-element');
+        npsnWrap?.classList.add('hidden-element');
+        authFormsWrap?.classList.remove('hidden-element');
+        if (regHiddenEl) regHiddenEl.value = schoolObj.id || '';
+        if (regDisplayEl) regDisplayEl.textContent = `${schoolObj.name}${schoolObj.npsn ? ' · NPSN ' + schoolObj.npsn : ''}`;
+        regWrap?.classList.remove('hidden-element');
+    } else {
+        clearStudentLoginDropdowns();
+        if (regHiddenEl) regHiddenEl.value = '';
+        if (regDisplayEl) regDisplayEl.textContent = '';
+        regWrap?.classList.add('hidden-element');
+        banner?.classList.add('hidden-element');
+        if (window.__REQUIRES_NPSN__) {
+            npsnWrap?.classList.remove('hidden-element');
+            authFormsWrap?.classList.add('hidden-element');
+        } else {
+            npsnWrap?.classList.add('hidden-element');
+            authFormsWrap?.classList.remove('hidden-element');
+        }
+    }
+}
+
+async function loadVerifiedSchoolDatabase() {
+    if (window.__REQUIRES_NPSN__ && !window.__ACTIVE_SCHOOL__) return false;
+    if (!await checkSupabaseConnection()) return false;
+    const kelasSelect = document.getElementById('select-kelas');
+    if (kelasSelect) kelasSelect.innerHTML = '<option value="">Memuat Kelas...</option>';
+    syncSpecialSettings();
+    loadRemoteAppConfigs();
+    await loadKelas();
+    startCleanupService();
+    loadSheetConfig();
+    return true;
+}
+
+window.searchSchoolByNpsn = async function () {
+    const input = document.getElementById('login-npsn-input');
+    const btn = document.getElementById('btn-search-npsn');
+    const errEl = document.getElementById('login-npsn-error');
+    const npsn = String(input?.value || '').replace(/\s+/g, '').trim();
+
+    if (errEl) {
+        errEl.textContent = '';
+        errEl.classList.add('hidden-element');
+    }
+
+    if (!/^[A-Za-z0-9]{4,20}$/.test(npsn)) {
+        const msg = 'Masukkan NPSN sekolah yang valid (4–20 karakter/angka, contoh: 20321849).';
+        if (errEl) { errEl.textContent = msg; errEl.classList.remove('hidden-element'); }
+        showNotify(msg, 'error');
+        input?.focus();
+        return;
+    }
+
+    if (btn) { btn.disabled = true; btn.textContent = 'Mencari...'; }
+    try {
+        const origin = getSchoolApiOrigin();
+        const res = await fetch(`${origin}/api/schools/lookup-npsn`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ npsn }),
+        });
+        const ct = String(res.headers.get('content-type') || '').toLowerCase();
+        const payload = ct.includes('application/json') ? await res.json() : {};
+        if (!res.ok || !payload.school) {
+            throw new Error(payload.error || 'Sekolah dengan NPSN tersebut tidak ditemukan.');
+        }
+        applyVerifiedSchoolGate(payload.school);
+        await loadVerifiedSchoolDatabase();
+        showNotify(`Sekolah terverifikasi: ${payload.school.name}`, 'success');
+    } catch (err) {
+        applyVerifiedSchoolGate(null);
+        const msg = err?.message || 'Gagal memverifikasi NPSN sekolah.';
+        if (errEl) { errEl.textContent = msg; errEl.classList.remove('hidden-element'); }
+        showNotify(msg, 'error');
+        input?.focus();
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Cari'; }
+    }
+};
+
+window.clearSelectedPublicSchool = function () {
+    try {
+        const u = new URL(window.location.href);
+        u.searchParams.delete('school');
+        if (/^\/s\//i.test(u.pathname)) u.pathname = '/';
+        window.history.replaceState({}, '', u.pathname + u.search);
+    } catch {}
+    window.__PORTAL_SCHOOL_LOCKED__ = false;
+    window.__ACTIVE_PORTAL_SCHOOL_SLUG__ = '';
+    const npsnInput = document.getElementById('login-npsn-input');
+    if (npsnInput) npsnInput.value = '';
+    applyVerifiedSchoolGate(null);
+    npsnInput?.focus();
+};
+
+async function initPublicSchoolsAndContext(initialSchoolSlug, initialSchoolNpsn = '') {
+    let requiresNpsn = false;
+    const origin = getSchoolApiOrigin();
+    try {
+        const res = await fetch(`${origin}/api/schools/public`);
+        const ct = String(res.headers.get('content-type') || '').toLowerCase();
+        if (res.ok && ct.includes('application/json')) {
+            const payload = await res.json();
+            requiresNpsn = Boolean(payload.requiresNpsn || (Number(payload.schoolCount) || 0) > 0);
+        }
+    } catch {}
+    window.__REQUIRES_NPSN__ = requiresNpsn;
+
+    let matched = null;
+    if (initialSchoolSlug) {
+        try {
+            const res = await fetch(`${origin}/api/schools/public/${encodeURIComponent(initialSchoolSlug)}`);
+            const ct = String(res.headers.get('content-type') || '').toLowerCase();
+            if (res.ok && ct.includes('application/json')) {
+                const payload = await res.json();
+                if (payload.school) matched = payload.school;
+            }
+        } catch {}
+    } else if (initialSchoolNpsn) {
+        try {
+            const res = await fetch(`${origin}/api/schools/lookup-npsn`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ npsn: initialSchoolNpsn }),
+            });
+            const ct = String(res.headers.get('content-type') || '').toLowerCase();
+            if (res.ok && ct.includes('application/json')) {
+                const payload = await res.json();
+                if (payload.school) matched = payload.school;
+            }
+        } catch {}
+    }
+
+    window.__PORTAL_SCHOOL_LOCKED__ = Boolean(initialSchoolSlug && matched);
+    applyVerifiedSchoolGate(matched);
+    return matched;
+}
+window.refreshPublicSchoolsList = initPublicSchoolsAndContext;
 const isLocalFileOrigin = (window.location.protocol === 'file:' || window.location.origin === 'null') && !(window.AndroidApp && typeof window.AndroidApp.isNativeApp === 'function');
 
 function showStartupError(message) {
@@ -2128,8 +2636,7 @@ window.onload = async () => {
     window.location.hash = "lock=false";
 
     try {
-        if (!await checkSupabaseConnection()) return;
-        document.getElementById('loading-overlay').classList.add('hidden-element');
+        const routing = window.getInitialPortalRouting();
 
         // --- 1. CEK SESSION LOGIN ---
         let sessionData = null;
@@ -2144,16 +2651,38 @@ window.onload = async () => {
             sessionData = null;
         }
 
-        const isAdminPortalPath = window.location.pathname === '/admin' || window.location.hash === '#admin';
+        const effectiveSlug = routing.schoolSlug || (sessionData?.user?.schoolSlug || '');
+        const effectiveNpsn = sessionData?.user?.schoolNpsn || '';
+        const initialSchool = await initPublicSchoolsAndContext(effectiveSlug, effectiveNpsn);
 
-        if (isAdminPortalPath && (!sessionData || !sessionData.user)) {
+        if (window.__REQUIRES_NPSN__ && !initialSchool && sessionData && sessionData.user) {
+            localStorage.removeItem('exambro_session');
+            sessionData = null;
+        }
+
+        const canLoadSchoolDb = !window.__REQUIRES_NPSN__ || Boolean(initialSchool);
+        if (canLoadSchoolDb) {
+            if (!await checkSupabaseConnection()) return;
+        } else if (isLocalFileOrigin) {
+            showStartupError('Aplikasi harus dijalankan melalui HTTP/HTTPS, bukan file:// atau origin null.');
+            return;
+        }
+        document.getElementById('loading-overlay').classList.add('hidden-element');
+
+        if (routing.isAdminPortalPath && (!sessionData || !sessionData.user)) {
             if (typeof window.openAdminPortalLogin === 'function') {
-                window.openAdminPortalLogin();
+                window.openAdminPortalLogin('admin', routing.schoolSlug);
             } else {
                 showPage('admin-login-page');
             }
         } else if (sessionData && sessionData.user) {
             user = sessionData.user;
+            if (initialSchool) {
+                user.schoolId = initialSchool.id;
+                user.schoolSlug = initialSchool.slug;
+                user.schoolName = initialSchool.name;
+                user.schoolNpsn = initialSchool.npsn || '';
+            }
             currentRole = 'student';
             setRole('student');
             document.getElementById('display-std-name').textContent = user.nama;
@@ -2168,49 +2697,51 @@ window.onload = async () => {
 
         // --- 2. LOGIKA AUTO-RESUME UJIAN ---
         // Pindahkan ke dalam setTimeout agar UI sudah ter-render sempurna
-        setTimeout(async () => {
-            try {
-                const activeExam = localStorage.getItem('active_exam_state');
-                if (activeExam) {
-                    const examData = JSON.parse(activeExam);
-                    const now = Date.now();
-                    
-                    if (now < examData.endTime) {
-                        isResuming = true;
-                        activePin = examData.pin;
-                        const remainingMinutes = Math.round((examData.endTime - now) / 60000);
+        if (canLoadSchoolDb) {
+            setTimeout(async () => {
+                try {
+                    const activeExam = localStorage.getItem('active_exam_state');
+                    if (activeExam) {
+                        const examData = JSON.parse(activeExam);
+                        const now = Date.now();
                         
-                        // Berikan jeda singkat agar WebView siap menerima perintah kamera/lock
-                        startExamEngine(examData.url, examData.mapel, examData.originalDur || remainingMinutes, examData.isCamera, examData.examId);
-                    } else {
-                        localStorage.removeItem('active_exam_state');
-                    }
-                } else {
-                    const pendingChecklistRaw = localStorage.getItem("prida_pending_checklist") || sessionStorage.getItem("prida_pending_checklist");
-                    if (pendingChecklistRaw) {
-                        const savedChk = JSON.parse(pendingChecklistRaw);
-                        const notExpired = !savedChk?.savedAt || (Date.now() - savedChk.savedAt < 30 * 60 * 1000);
-                        if (savedChk && savedChk.url && notExpired) {
-                            if (savedChk.pin) activePin = savedChk.pin;
-                            openPreExamChecklist(savedChk.url, savedChk.mapel, savedChk.dur, savedChk.isCameraRequired, savedChk.examId);
+                        if (now < examData.endTime) {
+                            isResuming = true;
+                            activePin = examData.pin;
+                            const remainingMinutes = Math.round((examData.endTime - now) / 60000);
+                            
+                            // Berikan jeda singkat agar WebView siap menerima perintah kamera/lock
+                            startExamEngine(examData.url, examData.mapel, examData.originalDur || remainingMinutes, examData.isCamera, examData.examId);
                         } else {
-                            localStorage.removeItem("prida_pending_checklist");
-                            sessionStorage.removeItem("prida_pending_checklist");
+                            localStorage.removeItem('active_exam_state');
+                        }
+                    } else {
+                        const pendingChecklistRaw = localStorage.getItem("prida_pending_checklist") || sessionStorage.getItem("prida_pending_checklist");
+                        if (pendingChecklistRaw) {
+                            const savedChk = JSON.parse(pendingChecklistRaw);
+                            const notExpired = !savedChk?.savedAt || (Date.now() - savedChk.savedAt < 30 * 60 * 1000);
+                            if (savedChk && savedChk.url && notExpired) {
+                                if (savedChk.pin) activePin = savedChk.pin;
+                                openPreExamChecklist(savedChk.url, savedChk.mapel, savedChk.dur, savedChk.isCameraRequired, savedChk.examId);
+                            } else {
+                                localStorage.removeItem("prida_pending_checklist");
+                                sessionStorage.removeItem("prida_pending_checklist");
+                            }
                         }
                     }
+                } catch (e) {
+                    console.error("Resume Error:", e);
+                    localStorage.removeItem('active_exam_state');
                 }
-            } catch (e) {
-                console.error("Resume Error:", e);
-                localStorage.removeItem('active_exam_state');
-            }
-        }, 500);
+            }, 500);
 
-        // --- 3. JALANKAN SERVICE DASAR ---
-        syncSpecialSettings();
-        loadRemoteAppConfigs();
-        loadKelas();
-        startCleanupService();
-        loadSheetConfig();
+            // --- 3. JALANKAN SERVICE DASAR HANYA JIKA SEKOLAH SUDAH TERVERIFIKASI ---
+            syncSpecialSettings();
+            loadRemoteAppConfigs();
+            loadKelas();
+            startCleanupService();
+            loadSheetConfig();
+        }
 
     } catch (e) {
         console.error("Init Error:", e);
@@ -2224,6 +2755,12 @@ async function handleLogin() {
     const pwd = pwdInput ? pwdInput.value : '';
     const selectNamaInput = document.getElementById('select-nama');
     const loginBtn = document.getElementById('btn-student-login') || document.querySelector('button[onclick="handleLogin()"]');
+    const activeSchool = window.__ACTIVE_SCHOOL__ || null;
+    if (window.__REQUIRES_NPSN__ && !activeSchool) {
+        showNotify("Silakan masukkan dan verifikasi NPSN sekolah Anda terlebih dahulu.", "error");
+        document.getElementById('login-npsn-input')?.focus();
+        return;
+    }
     if (!pwd) { showNotify("Password wajib diisi!", "error"); return; }
     const userId = selectNamaInput?.value;
     if (!userId) { showNotify("Silahkan pilih nama Anda!", "error"); return; }
@@ -2235,7 +2772,16 @@ async function handleLogin() {
         if (doc.exists) {
             const userData = doc.data();
             if (userData.pwd.toString() === pwd.toString()) {
-                user = { id: doc.id, nama: selectedText, kelas: userData.kelas, nis: userData.nis };
+                user = {
+                    id: doc.id,
+                    nama: selectedText,
+                    kelas: userData.kelas,
+                    nis: userData.nis,
+                    schoolId: activeSchool?.id || '',
+                    schoolSlug: activeSchool?.slug || '',
+                    schoolName: activeSchool?.name || '',
+                    schoolNpsn: activeSchool?.npsn || ''
+                };
                 currentRole = 'student';
                 setRole('student');
                 localStorage.setItem('exambro_session', JSON.stringify({ role: 'student', user: user, time: Date.now() }));
@@ -2284,23 +2830,49 @@ function setRole(r) {
     document.getElementById('teacher-auth-box')?.classList.toggle('hidden-element', !isTch);
 }
 
-window.enterAdminManagerDashboard = function (adminUser, token) {
-    user = { id: adminUser?.id || 'admin', nama: adminUser?.name || 'Admin Pengelola', email: adminUser?.email || '' };
+window.enterAdminManagerDashboard = function (adminUser, token, schoolObj) {
+    user = {
+        id: adminUser?.id || 'admin',
+        nama: adminUser?.name || 'Admin Pengelola',
+        email: adminUser?.email || '',
+        schoolId: adminUser?.schoolId || schoolObj?.id || '',
+        schoolName: adminUser?.schoolName || schoolObj?.name || '',
+        schoolSlug: adminUser?.schoolSlug || schoolObj?.slug || ''
+    };
     currentRole = 'admin';
     if (typeof window.setAdminServerToken === 'function') {
         window.setAdminServerToken(token);
     }
+    if (schoolObj) {
+        window.applySchoolSupabaseContext(schoolObj);
+    }
     const nameEl = document.getElementById('admin-header-name');
     const roleEl = document.getElementById('admin-header-role');
+    const sidebarSchoolEl = document.getElementById('admin-sidebar-school-name');
+    const copyPortalBtn = document.getElementById('admin-copy-portal-link-btn');
     if (nameEl) nameEl.textContent = user.nama;
-    if (roleEl) roleEl.textContent = user.email ? `${user.email} · Admin Pengelola` : 'Admin Pengelola';
+    if (roleEl) {
+        const parts = [user.email, user.schoolName || 'Admin Pengelola'].filter(Boolean);
+        roleEl.textContent = parts.join(' · ');
+    }
+    if (sidebarSchoolEl) {
+        sidebarSchoolEl.textContent = user.schoolName || 'Mode Global Sekolah';
+    }
+    if (copyPortalBtn) {
+        copyPortalBtn.classList.toggle('hidden-element', !user.schoolSlug);
+    }
     showPage('admin-page');
     syncOwnerAdProtection(false);
     syncNativeAdsVisibility();
     switchTab('exam');
     syncAdminData();
+    loadSheetConfig();
+    syncSpecialSettings();
     initAdminPeer();
     startMonitorFeed();
+    if (typeof window.loadAdminSchoolTeachers === 'function') {
+        window.loadAdminSchoolTeachers();
+    }
 };
 
 async function loadKelas() {
@@ -2352,7 +2924,7 @@ function showPage(id) {
 }
 
 function switchTab(t) {
-    ['exam','teacher-bank','student','monitor'].forEach(id => { 
+    ['exam','teacher-bank','student','monitor','school-teachers'].forEach(id => { 
         const sec = document.getElementById('section-'+id);
         const btn = document.getElementById('tab-btn-'+id);
         if (sec) sec.classList.add('hidden-element'); 
@@ -2379,6 +2951,9 @@ function switchTab(t) {
 
     if (t === 'teacher-bank' && typeof window.loadAdminTeacherBank === 'function') {
         window.loadAdminTeacherBank();
+    }
+    if (t === 'school-teachers' && typeof window.loadAdminSchoolTeachers === 'function') {
+        window.loadAdminSchoolTeachers();
     }
 
     if (typeof syncNativeAdsVisibility === 'function') {
@@ -4792,7 +5367,17 @@ async function clearMonitorData() {
     } catch (e) { console.error("Gagal membersihkan feed:", e); showNotify("Gagal membersihkan data: " + e.message, "error"); }
 }
 
-function startCleanupService() { setInterval(async () => { try { const fiveMinutesAgo = new Date(Date.now() - (5 * 60 * 1000)).toISOString(); await cleanupLiveRows(fiveMinutesAgo); } catch (e) { console.error("Cleanup error:", e); } }, 60000); }
+let cleanupServiceTimer = null;
+function startCleanupService() {
+    if (cleanupServiceTimer) return;
+    cleanupServiceTimer = setInterval(async () => {
+        try {
+            if (window.__REQUIRES_NPSN__ && !window.__ACTIVE_SCHOOL__) return;
+            const fiveMinutesAgo = new Date(Date.now() - (5 * 60 * 1000)).toISOString();
+            await cleanupLiveRows(fiveMinutesAgo);
+        } catch (e) { console.error("Cleanup error:", e); }
+    }, 60000);
+}
 
 // --- OPTIMASI RAM ADMIN (WAJIB UNTUK 300 SISWA) ---
 // Fungsi untuk menghapus kartu siswa yang sudah tidak aktif dari layar admin
@@ -5255,7 +5840,7 @@ window.onbeforeunload = function() { if (isExamActive) {
 const isLegacyFirebaseHost = ['exam-prida.web.app', 'exam-prida.firebaseapp.com'].includes(String(window.location.hostname || '').toLowerCase());
 if ('serviceWorker' in navigator && !isLegacyFirebaseHost) {
     window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => {
+        navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(reg => {
             reg.update().catch(() => {});
             reg.addEventListener('updatefound', () => {
                 const newWorker = reg.installing;
@@ -5314,6 +5899,6 @@ function showNotify(msg, type = 'info') {
 function closeNotify() {document.getElementById('custom-alert').classList.add('hidden-element');document.body.classList.remove('modal-open'); }
 
 </script>
-<script src="/js/teacher-portal.js?v=20261205b"></script>
+<script src="/js/teacher-portal.js?v=20261206a"></script>
 </body>
 </html>
