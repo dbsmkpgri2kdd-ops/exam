@@ -14,7 +14,10 @@
   let saTeachers = [];
   let saAdmins = [];
   let adminSchoolTeachers = [];
+  let adminCoAdmins = [];
+  let activeAdminSettingTab = 'teachers';
   let adminPortalSchoolContext = null;
+  let teacherSchoolContext = null;
 
   let currentDraftPackageId = null;
   let currentDraftQuestions = [];
@@ -25,6 +28,40 @@
 
   window.setAdminServerToken = function (token) {
     adminServerToken = token || null;
+  };
+  window.getAdminServerToken = function () {
+    return adminServerToken;
+  };
+  window.saveSchoolCapacityMode = async function (highCapacityMode) {
+    if (!adminServerToken) return null;
+    const data = await apiFetch(
+      '/api/admin/school-capacity',
+      {
+        method: 'PUT',
+        body: JSON.stringify({ highCapacityMode: Boolean(highCapacityMode) }),
+      },
+      adminServerToken
+    );
+    if (data && data.school) {
+      adminPortalSchoolContext = data.school;
+    }
+    return data;
+  };
+  window.saveSchoolTargetClassesApi = async function (targetClasses) {
+    if (!adminServerToken) return null;
+    const data = await apiFetch(
+      '/api/admin/school-classes',
+      {
+        method: 'PUT',
+        body: JSON.stringify({ targetClasses }),
+      },
+      adminServerToken
+    );
+    if (data && data.school) {
+      adminPortalSchoolContext = data.school;
+      teacherSchoolContext = data.school;
+    }
+    return data;
   };
 
   function escapeHtml(str) {
@@ -51,6 +88,19 @@
 
   function isBelajarIdEmail(email) {
     return /^[a-z0-9._%+-]+@([a-z0-9-]+\.)*belajar\.id$/i.test(String(email || '').trim());
+  }
+
+  function isSupabaseServiceRoleJwtClient(token) {
+    try {
+      const parts = String(token || '').trim().split('.');
+      if (parts.length !== 3) return false;
+      const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+      const payload = JSON.parse(atob(padded));
+      return String(payload?.role || '').toLowerCase() === 'service_role';
+    } catch {
+      return false;
+    }
   }
 
   function notify(msg, type = 'info') {
@@ -196,7 +246,7 @@
       if (data.school && typeof window.applySchoolSupabaseContext === 'function') {
         window.applySchoolSupabaseContext(data.school);
       }
-      enterTeacherDashboard(data.token, data.teacher);
+      enterTeacherDashboard(data.token, data.teacher, data.school || null);
     } catch (err) {
       notify(err.message, 'error');
     } finally {
@@ -295,7 +345,7 @@
         window.applySchoolSupabaseContext(data.school);
       }
       notify('Registrasi akun guru belajar.id berhasil!', 'success');
-      enterTeacherDashboard(data.token, data.teacher);
+      enterTeacherDashboard(data.token, data.teacher, data.school || null);
     } catch (err) {
       notify(err.message, 'error');
     } finally {
@@ -306,9 +356,75 @@
     }
   };
 
-  function enterTeacherDashboard(token, teacher) {
+  function getEffectiveSchoolTargetClasses() {
+    const raw =
+      (Array.isArray(teacherSchoolContext?.targetClasses) && teacherSchoolContext.targetClasses.length
+        ? teacherSchoolContext.targetClasses
+        : null) ||
+      (Array.isArray(window.__ACTIVE_SCHOOL__?.targetClasses) && window.__ACTIVE_SCHOOL__.targetClasses.length
+        ? window.__ACTIVE_SCHOOL__.targetClasses
+        : null) ||
+      (typeof window.getSchoolConfiguredClasses === 'function' ? window.getSchoolConfiguredClasses() : null) ||
+      [];
+    const seen = new Set();
+    const out = [];
+    raw.forEach((item) => {
+      const clean = String(item || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+      if (!clean) return;
+      const key = clean.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push(clean);
+    });
+    return out;
+  }
+
+  window.onTeacherKelasChange = function () {
+    const sel = document.getElementById('t-ai-kelas')?.value || '';
+    const customBox = document.getElementById('t-ai-kelas-custom-box');
+    if (customBox) {
+      customBox.classList.toggle('hidden-element', sel !== '__CUSTOM__');
+    }
+  };
+
+  function getSelectedTeacherKelasValue() {
+    const sel = document.getElementById('t-ai-kelas')?.value || '';
+    if (sel === '__CUSTOM__') {
+      return (document.getElementById('t-ai-kelas-custom')?.value || '').trim();
+    }
+    return sel.trim();
+  }
+
+  window.refreshTeacherClassSelectors = function () {
+    const select = document.getElementById('t-ai-kelas');
+    if (!select) return;
+    const prev = select.value;
+    const configured = getEffectiveSchoolTargetClasses();
+    const defaults = [
+      { value: 'X', label: 'Kelas X (SMA/SMK)' },
+      { value: 'XI', label: 'Kelas XI (SMA/SMK)' },
+      { value: 'XII', label: 'Kelas XII (SMA/SMK)' },
+      { value: 'VII', label: 'Kelas VII (SMP)' },
+      { value: 'VIII', label: 'Kelas VIII (SMP)' },
+      { value: 'IX', label: 'Kelas IX (SMP)' },
+      { value: 'VI', label: 'Kelas VI (SD)' },
+    ];
+    const items = configured.length > 0 ? configured.map((c) => ({ value: c, label: c })) : defaults;
+    select.innerHTML =
+      items.map((item) => `<option value="${escapeHtml(item.value)}">${escapeHtml(item.label)}</option>`).join('') +
+      '<option value="__CUSTOM__">Kelas Lainnya...</option>';
+    if (prev && Array.from(select.options).some((o) => o.value === prev)) {
+      select.value = prev;
+    } else if (select.options.length > 0) {
+      select.selectedIndex = 0;
+    }
+    window.onTeacherKelasChange();
+  };
+
+  function enterTeacherDashboard(token, teacher, school = null) {
     teacherToken = token;
     teacherProfile = teacher;
+    teacherSchoolContext = school || window.__ACTIVE_SCHOOL__ || null;
 
     if (typeof window.syncOwnerAdProtection === 'function') {
       window.syncOwnerAdProtection(false);
@@ -337,6 +453,21 @@
       if (match) mapelSelect.value = match.value;
     }
 
+    window.refreshTeacherClassSelectors();
+    if (!teacherSchoolContext || !Array.isArray(teacherSchoolContext.targetClasses)) {
+      apiFetch('/api/teacher/me')
+        .then((me) => {
+          if (me && me.school) {
+            teacherSchoolContext = me.school;
+            if (typeof window.applySchoolSupabaseContext === 'function') {
+              window.applySchoolSupabaseContext(me.school);
+            }
+            window.refreshTeacherClassSelectors();
+          }
+        })
+        .catch(() => {});
+    }
+
     window.switchTeacherTab('bank');
     loadTeacherPackages();
     loadTeacherSubmissions();
@@ -349,6 +480,7 @@
     if (!ok) return;
     teacherToken = null;
     teacherProfile = null;
+    teacherSchoolContext = null;
     teacherPackages = [];
     teacherSubmissions = [];
     currentDraftPackageId = null;
@@ -659,7 +791,7 @@
   }
 
   window.generateTeacherAIQuestions = async function () {
-    const kelas = (document.getElementById('t-ai-kelas')?.value || '').trim();
+    const kelas = getSelectedTeacherKelasValue();
     const mapel = getSelectedMapelValue();
     const difficulty = document.getElementById('t-ai-difficulty')?.value || 'Sedang';
     const specificMaterial =
@@ -953,8 +1085,8 @@
       .join('');
   }
 
-  window.saveTeacherPackage = async function (publishNow) {
-    const kelas = (document.getElementById('t-ai-kelas')?.value || '').trim();
+  window.saveTeacherPackage = async function (publishNow, publishScope = 'admin_scheduled', opts = {}) {
+    const kelas = getSelectedTeacherKelasValue();
     const mapel = getSelectedMapelValue();
     const difficulty = document.getElementById('t-ai-difficulty')?.value || 'Sedang';
     const specificMaterial =
@@ -968,11 +1100,11 @@
 
     if (!kelas || !mapel) {
       notify('Kelas dan Mata Pelajaran wajib dipilih.', 'error');
-      return;
+      return null;
     }
     if (currentDraftQuestions.length === 0) {
       notify('Tambahkan atau generate minimal 1 butir soal terlebih dahulu.', 'error');
-      return;
+      return null;
     }
 
     try {
@@ -988,24 +1120,29 @@
           questionMode,
           kkm,
           publish: Boolean(publishNow),
+          publishScope: publishNow ? (publishScope === 'daily_direct' ? 'daily_direct' : 'admin_scheduled') : undefined,
           questions: currentDraftQuestions,
         }),
       });
 
       currentDraftPackageId = data.package.id;
-      notify(
-        publishNow
-          ? 'Paket soal berhasil di-PUBLISH! Admin sekarang dapat mengambil soal ini untuk dibagikan ke siswa.'
-          : 'Paket soal berhasil disimpan sebagai Draft.',
-        'success'
-      );
-      window.resetDraftEditor();
+      if (!opts.keepEditor) {
+        notify(
+          publishNow
+            ? 'Paket soal berhasil di-PUBLISH ke Admin! Admin dapat mengambil soal ini untuk ujian terjadwal.'
+            : 'Paket soal berhasil disimpan sebagai Draft.',
+          'success'
+        );
+        window.resetDraftEditor();
+      }
       await loadTeacherPackages();
-      if (publishNow && typeof window.showAdMobDashboardInterstitial === 'function') {
+      if (publishNow && !opts.silent && typeof window.showAdMobDashboardInterstitial === 'function') {
         window.showAdMobDashboardInterstitial();
       }
+      return data.package;
     } catch (err) {
       notify(err.message, 'error');
+      return null;
     }
   };
 
@@ -1029,9 +1166,13 @@
     const query = (document.getElementById('t-pkg-search')?.value || '').trim().toLowerCase();
 
     const filtered = teacherPackages.filter((p) => {
-      if (filterStatus !== 'all' && p.status !== filterStatus) return false;
+      const isDaily = p.status === 'published' && p.publishScope === 'daily_direct';
+      const isAdminPub = p.status === 'published' && !isDaily;
+      if (filterStatus === 'daily_direct' && !isDaily) return false;
+      if (filterStatus === 'published' && !isAdminPub) return false;
+      if (filterStatus === 'draft' && p.status !== 'draft') return false;
       if (query) {
-        const hay = `${p.title} ${p.mapel} ${p.kelas} ${p.specificMaterial}`.toLowerCase();
+        const hay = `${p.title} ${p.mapel} ${p.kelas} ${p.specificMaterial} ${(p.directShare?.targetClasses || []).join(' ')}`.toLowerCase();
         if (!hay.includes(query)) return false;
       }
       return true;
@@ -1041,7 +1182,7 @@
       listEl.innerHTML = `
         <div class="border border-dashed border-slate-200 rounded-xl p-8 text-center bg-slate-50/50">
           <p class="text-sm font-semibold text-slate-700">Belum Ada Bank Soal</p>
-          <p class="text-xs text-slate-500 mt-1">Soal yang Anda simpan atau publish akan tampil di sini.</p>
+          <p class="text-xs text-slate-500 mt-1">Soal yang Anda simpan, bagikan sebagai Ulangan Harian, atau publish ke Admin akan tampil di sini.</p>
         </div>`;
       return;
     }
@@ -1049,15 +1190,34 @@
     listEl.innerHTML = filtered
       .map((p) => {
         const isPub = p.status === 'published';
+        const isDaily = isPub && p.publishScope === 'daily_direct';
+        const isDailyActive = isDaily && p.directShare?.active !== false;
         const pgCnt = p.questions.filter((q) => q.type === 'PG').length;
         const esCnt = p.questions.filter((q) => q.type === 'ESAY').length;
+
+        const statusText = isDaily
+          ? (isDailyActive ? 'ULANGAN HARIAN · AKTIF KE SISWA' : 'ULANGAN HARIAN · NONAKTIF')
+          : (isPub ? 'PUBLISH ADMIN (Ujian Terjadwal)' : 'DRAFT');
+        const statusCls = isDaily
+          ? (isDailyActive ? 'text-indigo-700' : 'text-slate-500')
+          : (isPub ? 'text-emerald-700' : 'text-amber-700');
+
+        const dailyMeta = isDaily && p.directShare
+          ? `
+            <p class="text-[11px] text-indigo-800 bg-indigo-50/80 border border-indigo-100 rounded-lg px-3 py-1.5 mt-2">
+              Target Kelas: <strong>${escapeHtml((p.directShare.targetClasses || []).join(', ') || p.kelas)}</strong>
+              · Token: <strong class="font-mono">${escapeHtml(p.directShare.token)}</strong>
+              · PIN: <strong class="font-mono">${escapeHtml(p.directShare.pin)}</strong>
+              · ${Number(p.directShare.duration) || 60} Menit
+              ${p.directShare.date ? ` · Tgl ${escapeHtml(p.directShare.date)}` : ''}
+            </p>`
+          : '';
+
         return `
           <div class="bg-white border border-slate-200 rounded-xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div class="min-w-0">
+            <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500 mb-1">
-                <span class="font-bold ${isPub ? 'text-emerald-700' : 'text-amber-700'}">
-                  ${isPub ? 'PUBLISHED (Siap Diambil Admin)' : 'DRAFT'}
-                </span>
+                <span class="font-bold ${statusCls}">${statusText}</span>
                 <span aria-hidden="true">·</span>
                 <span>Kelas ${escapeHtml(p.kelas)}</span>
                 <span aria-hidden="true">·</span>
@@ -1068,7 +1228,8 @@
                 <span>${escapeHtml(p.difficulty)}</span>
               </div>
               <h4 class="text-base font-bold text-slate-900 truncate">${escapeHtml(p.title)}</h4>
-              <p class="text-xs text-slate-500 mt-1">
+              ${dailyMeta}
+              <p class="text-xs text-slate-500 mt-1.5">
                 Diambil Admin: <strong class="font-mono text-slate-800">${p.adoptedCount || 0}x</strong>
                 <span class="mx-1.5" aria-hidden="true">·</span>
                 Jawaban Masuk: <strong class="font-mono text-slate-800">${p.submissionCount || 0}</strong>
@@ -1087,14 +1248,36 @@
               </button>
               <button
                 type="button"
-                onclick="togglePublishTeacherPackage('${p.id}', ${!isPub})"
+                onclick="openTeacherDailyShareModal('${p.id}')"
+                class="px-3.5 py-2 text-xs font-bold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition-colors"
+              >
+                ${isDaily ? 'Atur Ulangan Harian' : 'Bagikan Langsung (UH)'}
+              </button>
+              ${
+                isDaily
+                  ? `<button
+                      type="button"
+                      onclick="toggleTeacherDailyActive('${p.id}', ${!isDailyActive})"
+                      class="px-3.5 py-2 text-xs font-bold rounded-lg transition-colors ${
+                        isDailyActive
+                          ? 'bg-amber-50 text-amber-800 hover:bg-amber-100'
+                          : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                      }"
+                    >
+                      ${isDailyActive ? 'Nonaktifkan UH' : 'Aktifkan UH'}
+                    </button>`
+                  : ''
+              }
+              <button
+                type="button"
+                onclick="togglePublishTeacherPackage('${p.id}', ${!(isPub && !isDaily)})"
                 class="px-3.5 py-2 text-xs font-bold rounded-lg transition-colors ${
-                  isPub
+                  isPub && !isDaily
                     ? 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                     : 'bg-emerald-600 text-white hover:bg-emerald-700'
                 }"
               >
-                ${isPub ? 'Tarik ke Draft' : 'Publish Soal'}
+                ${isPub && !isDaily ? 'Tarik ke Draft' : 'Publish ke Admin'}
               </button>
               <button
                 type="button"
@@ -1121,12 +1304,24 @@
       if (el) el.value = val;
     };
     setVal('t-pkg-title', pkg.title);
-    setVal('t-ai-kelas', pkg.kelas);
     setVal('t-ai-difficulty', pkg.difficulty);
     setVal('t-ai-materi', pkg.specificMaterial || '');
     setVal('t-ai-qtype', pkg.questionMode || 'PG');
     setVal('t-pkg-kkm', String(pkg.kkm || 75));
     window.onTeacherQuestionTypeChange();
+
+    const kelasSelect = document.getElementById('t-ai-kelas');
+    if (kelasSelect) {
+      const opt = Array.from(kelasSelect.options).find((o) => o.value === pkg.kelas);
+      if (opt) {
+        kelasSelect.value = pkg.kelas;
+        document.getElementById('t-ai-kelas-custom-box')?.classList.add('hidden-element');
+      } else {
+        kelasSelect.value = '__CUSTOM__';
+        document.getElementById('t-ai-kelas-custom-box')?.classList.remove('hidden-element');
+        setVal('t-ai-kelas-custom', pkg.kelas || '');
+      }
+    }
 
     const pgCnt = (pkg.questions || []).filter((q) => q.type === 'PG').length;
     const esCnt = (pkg.questions || []).filter((q) => q.type === 'ESAY').length;
@@ -1157,12 +1352,232 @@
     try {
       await apiFetch(`/api/teacher/packages/${encodeURIComponent(pkgId)}/publish`, {
         method: 'POST',
-        body: JSON.stringify({ publish: publishState }),
+        body: JSON.stringify({
+          publish: publishState,
+          publishScope: publishState ? 'admin_scheduled' : undefined,
+        }),
       });
       notify(
         publishState
-          ? 'Soal dipublish! Admin kini dapat mengambil paket soal ini.'
+          ? 'Soal dipublish ke Admin! Admin kini dapat mengambil paket soal ini untuk Ujian Terjadwal.'
           : 'Paket soal dikembalikan ke status Draft.',
+        'success'
+      );
+      await loadTeacherPackages();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  };
+
+  // --- BAGIKAN LANGSUNG ULANGAN HARIAN (TANPA PERSETUJUAN ADMIN) ---
+  function buildDailyShareClassPool(selectedClasses = []) {
+    const configured = getEffectiveSchoolTargetClasses();
+    const defaults = configured.length > 0
+      ? configured
+      : [
+          'X.1', 'X.2', 'X.3', 'XI.1', 'XI.2', 'XI.3', 'XII.1', 'XII.2', 'XII.3',
+          'X', 'XI', 'XII', 'VII', 'VIII', 'IX', 'VI',
+        ];
+    const seen = new Set();
+    const pool = [];
+    [...defaults, ...selectedClasses].forEach((cls) => {
+      const clean = String(cls || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+      if (!clean) return;
+      const key = clean.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      pool.push(clean);
+    });
+    return pool;
+  }
+
+  function renderDailyShareClassCheckboxes(selectedClasses = []) {
+    const container = document.getElementById('t-daily-class-container');
+    if (!container) return;
+    const pool = buildDailyShareClassPool(selectedClasses);
+    const selectedSet = new Set(selectedClasses.map((c) => String(c).trim().toLowerCase()));
+    container.innerHTML = pool
+      .map(
+        (cls) => `
+          <label class="flex items-center gap-2 bg-white px-2.5 py-2 rounded-lg border border-slate-200 cursor-pointer hover:border-indigo-400">
+            <input type="checkbox" name="t-daily-kelas" value="${escapeHtml(cls)}" ${selectedSet.has(cls.toLowerCase()) ? 'checked' : ''} class="w-4 h-4 accent-indigo-600 shrink-0">
+            <span class="text-xs font-bold text-slate-700 truncate">${escapeHtml(cls)}</span>
+          </label>
+        `
+      )
+      .join('');
+  }
+
+  window.toggleDailyClassSelection = function (checked) {
+    document.querySelectorAll('input[name="t-daily-kelas"]').forEach((cb) => {
+      cb.checked = Boolean(checked);
+    });
+  };
+
+  window.addCustomDailyClassOption = function () {
+    const input = document.getElementById('t-daily-custom-class');
+    const container = document.getElementById('t-daily-class-container');
+    if (!input || !container) return;
+    const clean = String(input.value || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+    if (!clean) {
+      notify('Tulis nama kelas terlebih dahulu.', 'error');
+      input.focus();
+      return;
+    }
+    const existing = Array.from(document.querySelectorAll('input[name="t-daily-kelas"]')).find(
+      (cb) => cb.value.toLowerCase() === clean.toLowerCase()
+    );
+    if (existing) {
+      existing.checked = true;
+    } else {
+      container.insertAdjacentHTML(
+        'beforeend',
+        `<label class="flex items-center gap-2 bg-white px-2.5 py-2 rounded-lg border border-indigo-300 cursor-pointer">
+          <input type="checkbox" name="t-daily-kelas" value="${escapeHtml(clean)}" checked class="w-4 h-4 accent-indigo-600 shrink-0">
+          <span class="text-xs font-bold text-indigo-700 truncate">${escapeHtml(clean)}</span>
+        </label>`
+      );
+    }
+    input.value = '';
+  };
+
+  window.randomizeDailyShareToken = function () {
+    const el = document.getElementById('t-daily-token');
+    if (el) {
+      el.value = ('UH' + Math.random().toString(36).substring(2, 6)).toUpperCase();
+    }
+  };
+
+  window.openTeacherDailyShareFromEditor = async function () {
+    const saved = await window.saveTeacherPackage(false, undefined, { keepEditor: true, silent: true });
+    if (!saved) return;
+    window.openTeacherDailyShareModal(saved.id, true);
+  };
+
+  window.openTeacherDailyShareModal = function (pkgId, resetEditorAfterShare = false) {
+    const pkg = teacherPackages.find((p) => p.id === pkgId);
+    if (!pkg) return;
+
+    const idEl = document.getElementById('t-daily-pkg-id');
+    const titleLabel = document.getElementById('t-daily-pkg-title-label');
+    const dateEl = document.getElementById('t-daily-date');
+    const durEl = document.getElementById('t-daily-duration');
+    const tokenEl = document.getElementById('t-daily-token');
+    const pinEl = document.getElementById('t-daily-pin');
+    const activeEl = document.getElementById('t-daily-active');
+    const camEl = document.getElementById('t-daily-camera');
+
+    const ds = pkg.directShare || {};
+    const initialClasses = Array.isArray(ds.targetClasses) && ds.targetClasses.length > 0
+      ? ds.targetClasses
+      : getEffectiveSchoolTargetClasses().filter((c) => {
+          const base = String(pkg.kelas || '').toLowerCase();
+          return c.toLowerCase() === base || c.toLowerCase().startsWith(base + '.') || c.toLowerCase().startsWith(base + ' ');
+        });
+    if (initialClasses.length === 0 && pkg.kelas) {
+      initialClasses.push(pkg.kelas);
+    }
+
+    if (idEl) {
+      idEl.value = pkg.id;
+      idEl.dataset.resetEditor = resetEditorAfterShare ? '1' : '0';
+    }
+    if (titleLabel) titleLabel.textContent = `${pkg.title} · ${pkg.mapel}`;
+    if (dateEl) dateEl.value = ds.date || new Date().toISOString().slice(0, 10);
+    if (durEl) durEl.value = String(ds.duration || 60);
+    if (tokenEl) tokenEl.value = ds.token || ('UH' + Math.random().toString(36).substring(2, 6)).toUpperCase();
+    if (pinEl) pinEl.value = ds.pin || '1234';
+    if (activeEl) activeEl.checked = ds.active !== false;
+    if (camEl) {
+      const highCap = Boolean((teacherSchoolContext || window.__ACTIVE_SCHOOL__)?.highCapacityMode);
+      camEl.checked = highCap ? false : Boolean(ds.camera);
+    }
+
+    renderDailyShareClassCheckboxes(initialClasses);
+    if (typeof window.openModal === 'function') window.openModal('modal-teacher-daily-share');
+  };
+
+  window.submitTeacherDailyShare = async function () {
+    const idEl = document.getElementById('t-daily-pkg-id');
+    const pkgId = idEl?.value || '';
+    const shouldResetEditor = idEl?.dataset?.resetEditor === '1';
+    if (!pkgId) return;
+
+    const targetClasses = Array.from(document.querySelectorAll('input[name="t-daily-kelas"]:checked')).map((cb) => cb.value);
+    const date = (document.getElementById('t-daily-date')?.value || '').trim();
+    const duration = Number(document.getElementById('t-daily-duration')?.value || 60);
+    const token = (document.getElementById('t-daily-token')?.value || '').trim().toUpperCase();
+    const pin = (document.getElementById('t-daily-pin')?.value || '').trim();
+    const active = Boolean(document.getElementById('t-daily-active')?.checked);
+    const camera = Boolean(document.getElementById('t-daily-camera')?.checked);
+    const btn = document.getElementById('btn-submit-daily-share');
+
+    if (targetClasses.length === 0) {
+      notify('Pilih minimal 1 target kelas siswa untuk Ulangan Harian.', 'error');
+      return;
+    }
+    if (!/^[A-Z0-9_-]{3,16}$/.test(token)) {
+      notify('Token masuk siswa harus 3-16 karakter (huruf/angka).', 'error');
+      document.getElementById('t-daily-token')?.focus();
+      return;
+    }
+    if (pin.length < 3) {
+      notify('PIN Pengawas minimal 3 karakter.', 'error');
+      document.getElementById('t-daily-pin')?.focus();
+      return;
+    }
+
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Membagikan...';
+    }
+    try {
+      await apiFetch(`/api/teacher/packages/${encodeURIComponent(pkgId)}/share-daily`, {
+        method: 'POST',
+        body: JSON.stringify({
+          targetClasses,
+          date,
+          duration,
+          token,
+          pin,
+          active,
+          camera,
+        }),
+      });
+      if (typeof window.closeModal === 'function') window.closeModal('modal-teacher-daily-share');
+      if (shouldResetEditor) {
+        window.resetDraftEditor();
+      }
+      notify(
+        active
+          ? `Ulangan Harian berhasil dibagikan langsung ke ${targetClasses.length} kelas (Token: ${token}) tanpa persetujuan Admin!`
+          : 'Pengaturan Ulangan Harian disimpan (status Nonaktif).',
+        'success'
+      );
+      await loadTeacherPackages();
+      if (active && typeof window.showAdMobDashboardInterstitial === 'function') {
+        window.showAdMobDashboardInterstitial();
+      }
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Bagikan ke Siswa Sekarang';
+      }
+    }
+  };
+
+  window.toggleTeacherDailyActive = async function (pkgId, nextActive) {
+    try {
+      await apiFetch(`/api/teacher/packages/${encodeURIComponent(pkgId)}/daily-toggle`, {
+        method: 'POST',
+        body: JSON.stringify({ active: Boolean(nextActive) }),
+      });
+      notify(
+        nextActive
+          ? 'Ulangan Harian diaktifkan dan kembali tampil untuk siswa.'
+          : 'Ulangan Harian dinonaktifkan sementara.',
         'success'
       );
       await loadTeacherPackages();
@@ -2148,6 +2563,10 @@
         null
       );
       if (pwdEl) pwdEl.value = '';
+      if (data.school) {
+        adminPortalSchoolContext = data.school;
+        teacherSchoolContext = data.school;
+      }
       if (typeof window.enterAdminManagerDashboard === 'function') {
         window.enterAdminManagerDashboard(data.admin, data.token, data.school || null);
       }
@@ -2169,6 +2588,9 @@
     adminServerToken = null;
     publishedForAdmin = [];
     adminSchoolTeachers = [];
+    adminCoAdmins = [];
+    activeAdminSettingTab = 'teachers';
+    window.adminCanAccessSettings = false;
     if (typeof window.syncOwnerAdProtection === 'function') {
       window.syncOwnerAdProtection(false);
     }
@@ -2487,6 +2909,11 @@
                         ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700">Supabase Khusus</span>'
                         : '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-500">Supabase Default</span>'
                     }
+                    ${
+                      s.highCapacityMode
+                        ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">Mode Massal (&gt;200 User)</span>'
+                        : '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Mode Normal (Fitur Penuh)</span>'
+                    }
                   </div>
                   <p class="text-xs text-slate-500">
                     ${s.npsn ? `NPSN: <strong class="font-mono text-slate-700">${escapeHtml(s.npsn)}</strong> · ` : ''}
@@ -2629,6 +3056,12 @@
     document.getElementById('sa-school-logo').value = s ? (s.logoUrl || '') : '';
     document.getElementById('sa-school-supabase-url').value = s ? s.supabaseUrl : (saDefaultSupabase.url || '');
     document.getElementById('sa-school-supabase-key').value = s ? s.supabaseAnonKey : (saDefaultSupabase.anonKey || '');
+    const targetClassesEl = document.getElementById('sa-school-target-classes');
+    if (targetClassesEl) {
+      targetClassesEl.value = s && Array.isArray(s.targetClasses) ? s.targetClasses.join(', ') : '';
+    }
+    const highCapEl = document.getElementById('sa-school-high-capacity');
+    if (highCapEl) highCapEl.checked = Boolean(s && s.highCapacityMode);
     const activeEl = document.getElementById('sa-school-active');
     if (activeEl) activeEl.checked = s ? s.active !== false : true;
     const statusEl = document.getElementById('sa-school-supabase-status');
@@ -2653,6 +3086,12 @@
     const logoUrl = (document.getElementById('sa-school-logo')?.value || '').trim();
     const supabaseUrl = (document.getElementById('sa-school-supabase-url')?.value || '').trim();
     const supabaseAnonKey = (document.getElementById('sa-school-supabase-key')?.value || '').trim();
+    const targetClassesRaw = document.getElementById('sa-school-target-classes')?.value || '';
+    const targetClasses = targetClassesRaw
+      .split(/[\n,;]+/)
+      .map((c) => c.trim().replace(/\s+/g, ' ').slice(0, 40))
+      .filter(Boolean);
+    const highCapacityMode = Boolean(document.getElementById('sa-school-high-capacity')?.checked);
     const active = Boolean(document.getElementById('sa-school-active')?.checked);
     const btn = document.getElementById('btn-sa-save-school');
 
@@ -2692,6 +3131,8 @@
         logoUrl,
         supabaseUrl,
         supabaseAnonKey,
+        targetClasses,
+        highCapacityMode,
         active,
       };
       if (editId) {
@@ -2995,7 +3436,14 @@
       .map(
         (a) => `
         <tr class="hover:bg-slate-50 transition-colors">
-          <td class="px-5 py-3.5 font-bold text-slate-900">${escapeHtml(a.name)}</td>
+          <td class="px-5 py-3.5 font-bold text-slate-900">
+            ${escapeHtml(a.name)}
+            ${
+              a.createdByRole === 'admin'
+                ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 text-[10px] font-bold">Pengelola Lain</span>'
+                : '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">Utama</span>'
+            }
+          </td>
           <td class="px-5 py-3.5 font-mono text-indigo-700">${escapeHtml(a.email || '')}</td>
           <td class="px-5 py-3.5">
             <span class="font-semibold text-slate-800">${escapeHtml(a.schoolName || 'Belum Ditautkan')}</span>
@@ -3149,7 +3597,7 @@
   };
 
   window.loadAdminSchoolTeachers = async function () {
-    if (!adminServerToken) return;
+    if (!adminServerToken || !window.adminCanAccessSettings) return;
     try {
       const data = await apiFetch('/api/admin/teachers', {}, adminServerToken);
       adminSchoolTeachers = Array.isArray(data.teachers) ? data.teachers : [];
@@ -3158,6 +3606,11 @@
       if (badge) {
         badge.textContent = String(pendingCnt);
         badge.classList.toggle('hidden-element', pendingCnt === 0);
+      }
+      const subBadge = document.getElementById('admin-setting-pending-count');
+      if (subBadge) {
+        subBadge.textContent = String(pendingCnt);
+        subBadge.classList.toggle('hidden-element', pendingCnt === 0);
       }
       window.renderAdminSchoolTeachers();
     } catch (err) {
@@ -3420,6 +3873,412 @@
       await window.loadAdminSchoolTeachers();
     } catch (err) {
       notify(err.message, 'error');
+    }
+  };
+
+  // =========================================================================
+  // 11. ADMIN PENGELOLA UTAMA: MENU SETTING (CO-ADMIN, SUPABASE & PANDUAN)
+  // =========================================================================
+  const ADMIN_SETTING_TABS = ['teachers', 'coadmins', 'classes', 'supabase', 'guide'];
+
+  window.switchAdminSettingTab = function (tab) {
+    if (!window.adminCanAccessSettings) {
+      notify('Akses ditolak. Menu Setting hanya dapat dibuka oleh Admin Pengelola yang ditambahkan oleh Admin Pemilik aplikasi.', 'error');
+      return;
+    }
+    const target = ADMIN_SETTING_TABS.includes(tab) ? tab : 'teachers';
+    activeAdminSettingTab = target;
+
+    const activeBtnCls = 'px-4 py-2.5 rounded-xl text-xs font-extrabold bg-indigo-600 text-white transition-all flex items-center gap-2';
+    const inactiveBtnCls = 'px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-all flex items-center gap-2';
+
+    ADMIN_SETTING_TABS.forEach((key) => {
+      const panel = document.getElementById(`setting-panel-${key}`);
+      const btn = document.getElementById(`adm-set-tab-${key}`);
+      if (panel) panel.classList.toggle('hidden-element', key !== target);
+      if (btn) btn.className = key === target ? activeBtnCls : inactiveBtnCls;
+    });
+
+    if (target === 'teachers') {
+      window.loadAdminSchoolTeachers();
+    } else if (target === 'coadmins') {
+      window.loadAdminCoAdmins();
+    } else if (target === 'classes' && typeof window.renderAdminSchoolClassesUI === 'function') {
+      window.renderAdminSchoolClassesUI();
+    } else if (target === 'supabase') {
+      window.populateAdminSupabaseFields();
+    }
+  };
+
+  window.loadAdminSchoolSettings = async function () {
+    if (!adminServerToken || !window.adminCanAccessSettings) return;
+    const subtitleEl = document.getElementById('admin-school-settings-subtitle');
+    const schoolName = window.user?.schoolName || adminPortalSchoolContext?.name || '';
+    if (subtitleEl && schoolName) {
+      subtitleEl.textContent = `Kelola akun guru, admin pengelola lain, target kelas, koneksi Supabase ${schoolName}, dan panduan lengkap aplikasi.`;
+    }
+    window.switchAdminSettingTab(activeAdminSettingTab || 'teachers');
+    window.loadAdminCoAdmins();
+    window.populateAdminSupabaseFields();
+    if (typeof window.renderAdminSchoolClassesUI === 'function') {
+      window.renderAdminSchoolClassesUI();
+    }
+  };
+
+  window.loadAdminCoAdmins = async function () {
+    if (!adminServerToken || !window.adminCanAccessSettings) return;
+    try {
+      const data = await apiFetch('/api/admin/co-admins', {}, adminServerToken);
+      adminCoAdmins = Array.isArray(data.admins) ? data.admins : [];
+      window.renderAdminCoAdmins();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  };
+
+  window.renderAdminCoAdmins = function () {
+    const tbody = document.getElementById('admin-coadmins-tbody');
+    const statsEl = document.getElementById('admin-coadmin-stats');
+    if (!tbody) return;
+
+    const primaryCount = adminCoAdmins.filter((a) => a.isPrimary).length;
+    const coAdminList = adminCoAdmins.filter((a) => !a.isPrimary);
+    const activeCoCount = coAdminList.filter((a) => a.active !== false).length;
+
+    if (statsEl) {
+      statsEl.innerHTML = `
+        <div class="bg-white border border-slate-200 rounded-xl p-4">
+          <p class="text-xs text-slate-500">Admin Utama (Dari Pemilik)</p>
+          <p class="text-2xl font-bold font-mono text-indigo-700 mt-1">${primaryCount}</p>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-4">
+          <p class="text-xs text-slate-500">Admin Pengelola Lain</p>
+          <p class="text-2xl font-bold font-mono text-slate-900 mt-1">${coAdminList.length}</p>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-4">
+          <p class="text-xs text-slate-500">Admin Pengelola Lain Aktif</p>
+          <p class="text-2xl font-bold font-mono text-emerald-600 mt-1">${activeCoCount}</p>
+        </div>
+      `;
+    }
+
+    const q = (document.getElementById('admin-coadmin-search')?.value || '').trim().toLowerCase();
+    const filtered = adminCoAdmins.filter((a) => {
+      if (!q) return true;
+      return `${a.name} ${a.email || ''}`.toLowerCase().includes(q);
+    });
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="px-5 py-10 text-center text-xs text-slate-500">Belum ada akun Admin Pengelola lain. Klik "+ Tambah Admin Pengelola" untuk menambahkan proktor atau operator sekolah.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = filtered
+      .map((a) => {
+        const isPrimary = Boolean(a.isPrimary);
+        const accessBadge = isPrimary
+          ? '<span class="px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700 font-bold text-[11px]">Admin Utama (Akses Penuh + Setting)</span>'
+          : '<span class="px-2.5 py-1 rounded-md bg-amber-50 text-amber-800 font-bold text-[11px]">Admin Pengelola Lain (Tanpa Setting)</span>';
+        const statusBadge = a.active !== false
+          ? '<span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-bold text-[11px]">Aktif</span>'
+          : '<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-bold text-[11px]">Nonaktif</span>';
+        const actionsHtml = isPrimary
+          ? '<span class="text-[11px] font-semibold text-slate-400 italic">Dikelola Admin Pemilik</span>'
+          : `
+            <button type="button" data-coadm-action="edit" data-id="${escapeHtml(a.id)}" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg transition-colors">Edit</button>
+            <button type="button" data-coadm-action="delete" data-id="${escapeHtml(a.id)}" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold rounded-lg transition-colors">Hapus</button>
+          `;
+
+        return `
+        <tr class="hover:bg-slate-50 transition-colors">
+          <td class="px-5 py-3.5 font-bold text-slate-900">
+            ${escapeHtml(a.name)}
+            ${a.isSelf ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[10px] font-extrabold">Anda</span>' : ''}
+          </td>
+          <td class="px-5 py-3.5 font-mono text-indigo-700">${escapeHtml(a.email || '')}</td>
+          <td class="px-5 py-3.5">${accessBadge}</td>
+          <td class="px-5 py-3.5">${statusBadge}</td>
+          <td class="px-5 py-3.5 text-right space-x-2 whitespace-nowrap">${actionsHtml}</td>
+        </tr>
+      `;
+      })
+      .join('');
+
+    tbody.querySelectorAll('[data-coadm-action]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const action = btn.getAttribute('data-coadm-action');
+        const id = btn.getAttribute('data-id') || '';
+        if (action === 'edit') window.openAdminCoAdminModal(id);
+        else if (action === 'delete') window.deleteAdminCoAdmin(id);
+      });
+    });
+  };
+
+  window.openAdminCoAdminModal = function (adminId = null) {
+    if (!window.adminCanAccessSettings) {
+      notify('Hanya Admin Utama yang dapat menambahkan atau mengubah Admin Pengelola lain.', 'error');
+      return;
+    }
+    const target = adminId ? adminCoAdmins.find((item) => item.id === adminId) : null;
+    if (target && target.isPrimary) {
+      notify('Akun Admin Utama yang dibuat oleh Admin Pemilik tidak dapat diubah di sini.', 'error');
+      return;
+    }
+
+    document.getElementById('admin-coadmin-edit-id').value = target ? target.id : '';
+    document.getElementById('admin-coadmin-name').value = target ? target.name : '';
+    document.getElementById('admin-coadmin-email').value = target ? (target.email || '') : '';
+    document.getElementById('admin-coadmin-pwd').value = '';
+    const activeEl = document.getElementById('admin-coadmin-active');
+    if (activeEl) activeEl.checked = target ? target.active !== false : true;
+
+    const titleEl = document.getElementById('modal-admin-coadmin-title');
+    const pwdLabelEl = document.getElementById('admin-coadmin-pwd-label');
+    if (titleEl) {
+      titleEl.textContent = target ? 'Edit Admin Pengelola Lain' : 'Tambah Admin Pengelola Lain';
+    }
+    if (pwdLabelEl) {
+      pwdLabelEl.textContent = target
+        ? 'Password Baru (Kosongkan jika tidak diubah)'
+        : 'Password Login (Min. 6 karakter)';
+    }
+
+    if (typeof window.openModal === 'function') window.openModal('modal-admin-coadmin');
+  };
+
+  window.saveAdminCoAdmin = async function () {
+    if (!window.adminCanAccessSettings) return;
+    const editId = document.getElementById('admin-coadmin-edit-id')?.value || '';
+    const name = (document.getElementById('admin-coadmin-name')?.value || '').trim();
+    const email = (document.getElementById('admin-coadmin-email')?.value || '').trim().toLowerCase();
+    const password = document.getElementById('admin-coadmin-pwd')?.value || '';
+    const active = Boolean(document.getElementById('admin-coadmin-active')?.checked);
+    const btn = document.getElementById('btn-admin-save-coadmin');
+
+    if (name.length < 2) {
+      notify('Nama Admin Pengelola lain minimal 2 karakter.', 'error');
+      return;
+    }
+    if (!isBelajarIdEmail(email)) {
+      notify('Email Admin Pengelola wajib menggunakan akun resmi belajar.id.', 'error');
+      return;
+    }
+    if (!editId && password.length < 6) {
+      notify('Password awal minimal 6 karakter.', 'error');
+      return;
+    }
+    if (editId && password && password.length < 6) {
+      notify('Password baru minimal 6 karakter.', 'error');
+      return;
+    }
+
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
+    }
+    try {
+      const payload = { name, email, active };
+      if (password) payload.password = password;
+
+      if (editId) {
+        await apiFetch(
+          `/api/admin/co-admins/${encodeURIComponent(editId)}`,
+          { method: 'PUT', body: JSON.stringify(payload) },
+          adminServerToken
+        );
+        notify('Data Admin Pengelola lain berhasil diperbarui.', 'success');
+      } else {
+        await apiFetch(
+          '/api/admin/co-admins',
+          { method: 'POST', body: JSON.stringify(payload) },
+          adminServerToken
+        );
+        notify('Akun Admin Pengelola lain berhasil ditambahkan (tanpa akses menu Setting).', 'success');
+      }
+      if (typeof window.closeModal === 'function') window.closeModal('modal-admin-coadmin');
+      await window.loadAdminCoAdmins();
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Simpan Admin';
+      }
+    }
+  };
+
+  window.deleteAdminCoAdmin = async function (adminId) {
+    if (!window.adminCanAccessSettings) return;
+    const target = adminCoAdmins.find((item) => item.id === adminId);
+    if (target && target.isPrimary) {
+      notify('Akun Admin Utama tidak dapat dihapus dari menu Setting.', 'error');
+      return;
+    }
+    const ok = typeof window.showConfirm === 'function'
+      ? await window.showConfirm(`Hapus akun Admin Pengelola lain "${target?.name || ''}" (${target?.email || ''})?`, 'Hapus Admin Pengelola Lain')
+      : true;
+    if (!ok) return;
+
+    try {
+      await apiFetch(`/api/admin/co-admins/${encodeURIComponent(adminId)}`, { method: 'DELETE' }, adminServerToken);
+      notify('Akun Admin Pengelola lain berhasil dihapus.', 'success');
+      await window.loadAdminCoAdmins();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  };
+
+  window.populateAdminSupabaseFields = function () {
+    const urlEl = document.getElementById('admin-supabase-url');
+    const keyEl = document.getElementById('admin-supabase-key');
+    const statusEl = document.getElementById('admin-supabase-status');
+    const activeSchool = window.__ACTIVE_SCHOOL__ || adminPortalSchoolContext || null;
+
+    const defUrl = typeof DEFAULT_SUPABASE_URL !== 'undefined'
+      ? DEFAULT_SUPABASE_URL
+      : 'https://mmxwxeflojxrbakwjvsm.supabase.co';
+    const defKey = typeof DEFAULT_SUPABASE_ANON_KEY !== 'undefined'
+      ? DEFAULT_SUPABASE_ANON_KEY
+      : '';
+
+    const currentUrl =
+      (activeSchool && activeSchool.supabaseUrl) ||
+      (typeof SUPABASE_URL !== 'undefined' ? SUPABASE_URL : '') ||
+      localStorage.getItem('prida_supabase_url') ||
+      defUrl;
+
+    const currentKey =
+      (activeSchool && activeSchool.supabaseAnonKey) ||
+      (typeof SUPABASE_ANON_KEY !== 'undefined' ? SUPABASE_ANON_KEY : '') ||
+      localStorage.getItem('prida_supabase_anon_key') ||
+      defKey;
+
+    if (urlEl) urlEl.value = currentUrl;
+    if (keyEl) keyEl.value = currentKey;
+    if (statusEl) {
+      const isCustom = Boolean(currentUrl && currentUrl !== defUrl);
+      statusEl.textContent = isCustom ? 'Memakai Supabase Khusus Sekolah' : 'Memakai Supabase Default';
+      statusEl.className = isCustom ? 'text-xs font-bold text-indigo-700' : 'text-xs font-bold text-slate-500';
+    }
+  };
+
+  window.fillAdminDefaultSupabase = function () {
+    const urlEl = document.getElementById('admin-supabase-url');
+    const keyEl = document.getElementById('admin-supabase-key');
+    const statusEl = document.getElementById('admin-supabase-status');
+    const defUrl = typeof DEFAULT_SUPABASE_URL !== 'undefined'
+      ? DEFAULT_SUPABASE_URL
+      : 'https://mmxwxeflojxrbakwjvsm.supabase.co';
+    const defKey = typeof DEFAULT_SUPABASE_ANON_KEY !== 'undefined'
+      ? DEFAULT_SUPABASE_ANON_KEY
+      : '';
+
+    if (urlEl) urlEl.value = defUrl;
+    if (keyEl && defKey) keyEl.value = defKey;
+    if (statusEl) {
+      statusEl.textContent = 'Default diisi (klik Simpan untuk menerapkan)';
+      statusEl.className = 'text-xs font-bold text-slate-600';
+    }
+  };
+
+  window.testAdminSchoolSupabase = async function () {
+    const url = (document.getElementById('admin-supabase-url')?.value || '').trim().replace(/\/+$/, '');
+    const key = (document.getElementById('admin-supabase-key')?.value || '').trim();
+    const statusEl = document.getElementById('admin-supabase-status');
+
+    if (!url.startsWith('https://') || !key) {
+      notify('Isi Supabase Project URL (https://...) dan Anon Public Key terlebih dahulu.', 'error');
+      return;
+    }
+    if (isSupabaseServiceRoleJwtClient(key)) {
+      notify('Jangan masukkan kunci rahasia service_role! Gunakan Supabase Anon Public Key.', 'error');
+      return;
+    }
+
+    if (statusEl) {
+      statusEl.textContent = 'Menguji koneksi...';
+      statusEl.className = 'text-xs font-bold text-indigo-600';
+    }
+    try {
+      const testClient = window.supabase.createClient(url, key);
+      const { error } = await testClient.from('settings').select('id').limit(1);
+      if (error) throw error;
+      if (statusEl) {
+        statusEl.textContent = 'Terhubung ✓';
+        statusEl.className = 'text-xs font-bold text-emerald-600';
+      }
+      notify('Koneksi Supabase sekolah berhasil terhubung!', 'success');
+    } catch (e) {
+      if (statusEl) {
+        statusEl.textContent = 'Gagal ✕';
+        statusEl.className = 'text-xs font-bold text-rose-600';
+      }
+      notify('Gagal terhubung ke Supabase sekolah: ' + (e.message || e), 'error');
+    }
+  };
+
+  window.saveAdminSchoolSupabase = async function () {
+    if (!window.adminCanAccessSettings || !adminServerToken) return;
+    const url = (document.getElementById('admin-supabase-url')?.value || '').trim().replace(/\/+$/, '');
+    const key = (document.getElementById('admin-supabase-key')?.value || '').trim();
+    const statusEl = document.getElementById('admin-supabase-status');
+    const btn = document.getElementById('btn-save-admin-supabase');
+
+    if (!url.startsWith('https://') || !key) {
+      notify('Supabase Project URL (https://...) dan Anon Public Key wajib diisi.', 'error');
+      return;
+    }
+    if (isSupabaseServiceRoleJwtClient(key)) {
+      notify('Jangan masukkan kunci rahasia service_role! Gunakan Supabase Anon Public Key.', 'error');
+      return;
+    }
+
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
+    }
+    try {
+      const data = await apiFetch(
+        '/api/admin/school-supabase',
+        {
+          method: 'PUT',
+          body: JSON.stringify({ supabaseUrl: url, supabaseAnonKey: key }),
+        },
+        adminServerToken
+      );
+
+      if (data.school) {
+        adminPortalSchoolContext = data.school;
+        teacherSchoolContext = data.school;
+        if (typeof window.applySchoolSupabaseContext === 'function') {
+          window.applySchoolSupabaseContext(data.school);
+        }
+      } else {
+        localStorage.setItem('prida_supabase_url', url);
+        localStorage.setItem('prida_supabase_anon_key', key);
+        if (typeof window.applySchoolSupabaseContext === 'function') {
+          window.applySchoolSupabaseContext({ supabaseUrl: url, supabaseAnonKey: key });
+        }
+      }
+
+      if (statusEl) {
+        statusEl.textContent = 'Tersimpan ✓';
+        statusEl.className = 'text-xs font-bold text-emerald-600';
+      }
+      notify('Setting Supabase sekolah berhasil disimpan dan langsung aktif!', 'success');
+
+      if (typeof window.syncAdminData === 'function') window.syncAdminData();
+      if (typeof window.syncAdminStudentData === 'function') window.syncAdminStudentData();
+      if (typeof window.syncSpecialSettings === 'function') window.syncSpecialSettings();
+      if (typeof window.loadSheetConfig === 'function') window.loadSheetConfig();
+      if (typeof window.loadKelas === 'function') window.loadKelas();
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Simpan Setting Supabase';
+      }
     }
   };
 })();
