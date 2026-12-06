@@ -9,8 +9,12 @@
   let teacherPackages = [];
   let teacherSubmissions = [];
   let publishedForAdmin = [];
+  let saSchools = [];
+  let saDefaultSupabase = { url: '', anonKey: '' };
   let saTeachers = [];
   let saAdmins = [];
+  let adminSchoolTeachers = [];
+  let adminPortalSchoolContext = null;
 
   let currentDraftPackageId = null;
   let currentDraftQuestions = [];
@@ -65,6 +69,41 @@
       host === 'exam-prida.web.app' ||
       host === 'exam-prida.firebaseapp.com';
     return useRemote ? `${REMOTE_API_ORIGIN}${url}` : url;
+  }
+
+  function getAppPublicOrigin() {
+    const host = String(window.location.hostname || '').toLowerCase();
+    if (
+      window.location.protocol === 'file:' ||
+      host === 'appassets.androidplatform.net' ||
+      host === 'exam-prida.web.app' ||
+      host === 'exam-prida.firebaseapp.com'
+    ) {
+      return REMOTE_API_ORIGIN;
+    }
+    return window.location.origin;
+  }
+
+  function slugifySchoolLocal(input) {
+    return String(input || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 48);
+  }
+
+  function isSafeHttpUrlLocal(value) {
+    return /^https?:\/\/.+/i.test(String(value || '').trim());
+  }
+
+  async function copyTextSafe(text, successMsg) {
+    try {
+      await navigator.clipboard.writeText(text);
+      notify(successMsg || 'Link berhasil disalin!', 'success');
+    } catch {
+      notify('Salin manual link berikut: ' + text, 'info');
+    }
   }
 
   async function apiFetch(url, options = {}, token = teacherToken) {
@@ -126,6 +165,15 @@
       return;
     }
 
+    const activeSchool = window.__ACTIVE_SCHOOL__ || null;
+    if (window.__REQUIRES_NPSN__ && !activeSchool) {
+      notify('Silakan masukkan dan verifikasi NPSN sekolah Anda terlebih dahulu sebelum masuk.', 'error');
+      document.getElementById('login-npsn-input')?.focus();
+      return;
+    }
+
+    const activeSchoolSlug = activeSchool?.slug || window.__ACTIVE_PORTAL_SCHOOL_SLUG__ || '';
+
     if (btn) {
       btn.disabled = true;
       btn.textContent = 'Memverifikasi...';
@@ -135,17 +183,26 @@
         '/api/teacher/login',
         {
           method: 'POST',
-          body: JSON.stringify({ email, password }),
+          body: JSON.stringify({
+            email,
+            password,
+            schoolId: activeSchool?.id || undefined,
+            schoolSlug: activeSchoolSlug || undefined,
+            npsn: activeSchool?.npsn || undefined,
+          }),
         },
         null
       );
+      if (data.school && typeof window.applySchoolSupabaseContext === 'function') {
+        window.applySchoolSupabaseContext(data.school);
+      }
       enterTeacherDashboard(data.token, data.teacher);
     } catch (err) {
       notify(err.message, 'error');
     } finally {
       if (btn) {
         btn.disabled = false;
-        btn.textContent = 'MASUK DASHBOARD GURU';
+        btn.textContent = 'Masuk Dashboard Guru';
       }
     }
   };
@@ -157,6 +214,8 @@
     const nipEl = document.getElementById('teacher-reg-nip');
     const pwdEl = document.getElementById('teacher-reg-pwd');
     const pwdConfirmEl = document.getElementById('teacher-reg-pwd-confirm');
+    const schoolEl = document.getElementById('teacher-reg-school');
+    const pendingBannerEl = document.getElementById('teacher-reg-pending-banner');
     const btn = document.getElementById('btn-teacher-reg-submit');
 
     const name = (nameEl?.value || '').trim();
@@ -165,7 +224,16 @@
     const nip = (nipEl?.value || '').trim();
     const password = pwdEl?.value || '';
     const confirm = pwdConfirmEl?.value || '';
+    const activeSchool = window.__ACTIVE_SCHOOL__ || null;
+    const schoolId = activeSchool?.id || (schoolEl?.value || '').trim();
+    const schoolSlug = activeSchool?.slug || window.__ACTIVE_PORTAL_SCHOOL_SLUG__ || '';
+    const schoolNpsn = activeSchool?.npsn || '';
 
+    if (window.__REQUIRES_NPSN__ && !activeSchool && !schoolId && !schoolSlug) {
+      notify('Silakan masukkan dan verifikasi NPSN sekolah Anda terlebih dahulu sebelum mendaftar.', 'error');
+      document.getElementById('login-npsn-input')?.focus();
+      return;
+    }
     if (name.length < 3) {
       notify('Nama lengkap guru minimal 3 karakter.', 'error');
       nameEl?.focus();
@@ -187,6 +255,7 @@
       return;
     }
 
+    if (pendingBannerEl) pendingBannerEl.classList.add('hidden-element');
     if (btn) {
       btn.disabled = true;
       btn.textContent = 'Mendaftarkan Akun...';
@@ -196,10 +265,35 @@
         '/api/teacher/register',
         {
           method: 'POST',
-          body: JSON.stringify({ name, email, subject, nip, password }),
+          body: JSON.stringify({
+            name,
+            email,
+            subject,
+            nip,
+            password,
+            schoolId: schoolId || undefined,
+            schoolSlug: schoolSlug || undefined,
+            npsn: schoolNpsn || undefined,
+          }),
         },
         null
       );
+      if (data.pendingApproval) {
+        if (pwdEl) pwdEl.value = '';
+        if (pwdConfirmEl) pwdConfirmEl.value = '';
+        if (pendingBannerEl) {
+          pendingBannerEl.textContent = data.message || 'Pendaftaran berhasil dikirim dan menunggu persetujuan Admin Pengelola sekolah Anda.';
+          pendingBannerEl.classList.remove('hidden-element');
+        }
+        window.toggleTeacherAuthMode('login');
+        const loginEmailEl = document.getElementById('teacher-login-email');
+        if (loginEmailEl) loginEmailEl.value = email;
+        notify(data.message || 'Pendaftaran menunggu persetujuan Admin sekolah.', 'success');
+        return;
+      }
+      if (data.school && typeof window.applySchoolSupabaseContext === 'function') {
+        window.applySchoolSupabaseContext(data.school);
+      }
       notify('Registrasi akun guru belajar.id berhasil!', 'success');
       enterTeacherDashboard(data.token, data.teacher);
     } catch (err) {
@@ -207,7 +301,7 @@
     } finally {
       if (btn) {
         btn.disabled = false;
-        btn.textContent = 'DAFTAR DENGAN BELAJAR.ID';
+        btn.textContent = 'Daftar dengan belajar.id';
       }
     }
   };
@@ -229,9 +323,11 @@
     const nameEl = document.getElementById('teacher-header-name');
     const emailEl = document.getElementById('teacher-header-email');
     const mapelEl = document.getElementById('teacher-header-subject');
+    const schoolEl = document.getElementById('teacher-header-school');
     if (nameEl) nameEl.textContent = teacher.name;
     if (emailEl) emailEl.textContent = teacher.email;
     if (mapelEl) mapelEl.textContent = teacher.subject || 'Guru Mata Pelajaran';
+    if (schoolEl) schoolEl.textContent = teacher.school ? `Sekolah: ${teacher.school}` : '';
 
     const mapelSelect = document.getElementById('t-ai-mapel');
     if (mapelSelect && teacher.subject) {
@@ -1903,17 +1999,62 @@
   // =========================================================================
   // 8. PORTAL LOGIN ADMIN TERPISAH (ADMIN PENGELOLA & SUPER ADMIN PEMILIK)
   // =========================================================================
-  window.openAdminPortalLogin = function (initialRole = 'admin') {
+  function renderAdminPortalSchoolBanner() {
+    const banner = document.getElementById('adm-mgr-school-banner');
+    const nameEl = document.getElementById('adm-mgr-school-name');
+    const metaEl = document.getElementById('adm-mgr-school-meta');
+    if (!banner) return;
+    if (adminPortalSchoolContext) {
+      if (nameEl) nameEl.textContent = adminPortalSchoolContext.name;
+      if (metaEl) {
+        const bits = [
+          adminPortalSchoolContext.level,
+          adminPortalSchoolContext.npsn ? `NPSN ${adminPortalSchoolContext.npsn}` : '',
+          adminPortalSchoolContext.city,
+        ].filter(Boolean);
+        metaEl.textContent = bits.join(' · ') || adminPortalSchoolContext.slug;
+      }
+      banner.classList.remove('hidden-element');
+    } else {
+      banner.classList.add('hidden-element');
+    }
+  }
+
+  window.openAdminPortalLogin = async function (initialRole = 'admin', schoolSlugOverride = '') {
     if (typeof window.showPage === 'function') {
       window.showPage('admin-login-page');
     }
+    const routingSlug =
+      typeof window.getInitialPortalRouting === 'function'
+        ? window.getInitialPortalRouting().schoolSlug
+        : '';
+    const slug = String(schoolSlugOverride || routingSlug || window.__ACTIVE_PORTAL_SCHOOL_SLUG__ || '')
+      .trim()
+      .toLowerCase();
+
+    if (slug) {
+      try {
+        const res = await apiFetch(`/api/schools/public/${encodeURIComponent(slug)}`, {}, null);
+        adminPortalSchoolContext = res.school || null;
+        if (adminPortalSchoolContext && typeof window.applySchoolSupabaseContext === 'function') {
+          window.applySchoolSupabaseContext(adminPortalSchoolContext);
+        }
+      } catch (err) {
+        adminPortalSchoolContext = null;
+        notify(err.message || 'Link sekolah tidak ditemukan.', 'error');
+      }
+    } else {
+      adminPortalSchoolContext = null;
+    }
+    renderAdminPortalSchoolBanner();
     window.toggleAdminPortalRole(initialRole === 'superadmin' ? 'superadmin' : 'admin');
   };
 
   window.backToPublicLogin = function () {
-    if (window.location.pathname === '/admin' || window.location.hash === '#admin') {
+    const slug = adminPortalSchoolContext?.slug || window.__ACTIVE_PORTAL_SCHOOL_SLUG__ || '';
+    if (window.location.pathname.includes('/admin') || window.location.hash === '#admin') {
       try {
-        window.history.replaceState({}, '', '/');
+        window.history.replaceState({}, '', slug ? `/?school=${encodeURIComponent(slug)}` : '/');
       } catch {
         window.location.hash = '';
       }
@@ -1997,13 +2138,18 @@
         '/api/admin/login',
         {
           method: 'POST',
-          body: JSON.stringify({ email, password }),
+          body: JSON.stringify({
+            email,
+            password,
+            schoolSlug: adminPortalSchoolContext?.slug || undefined,
+            schoolId: adminPortalSchoolContext?.id || undefined,
+          }),
         },
         null
       );
       if (pwdEl) pwdEl.value = '';
       if (typeof window.enterAdminManagerDashboard === 'function') {
-        window.enterAdminManagerDashboard(data.admin, data.token);
+        window.enterAdminManagerDashboard(data.admin, data.token, data.school || null);
       }
     } catch (err) {
       notify(err.message, 'error');
@@ -2022,10 +2168,12 @@
     if (!ok) return;
     adminServerToken = null;
     publishedForAdmin = [];
+    adminSchoolTeachers = [];
     if (typeof window.syncOwnerAdProtection === 'function') {
       window.syncOwnerAdProtection(false);
     }
-    window.openAdminPortalLogin('admin');
+    const slug = window.user?.schoolSlug || adminPortalSchoolContext?.slug || '';
+    window.openAdminPortalLogin('admin', slug);
   };
 
   window.handleSuperAdminClaim = async function () {
@@ -2133,9 +2281,10 @@
     const headerName = document.getElementById('sa-header-name');
     if (headerName) headerName.textContent = profile?.name || 'Admin Pemilik';
 
-    window.switchSuperAdminTab('teachers');
-    loadSuperAdminTeachers();
+    window.switchSuperAdminTab('schools');
+    loadSuperAdminSchools();
     loadSuperAdminAdmins();
+    loadSuperAdminTeachers();
   }
 
   window.logoutSuperAdmin = async function () {
@@ -2145,6 +2294,7 @@
     if (!ok) return;
     superAdminToken = null;
     superAdminProfile = null;
+    saSchools = [];
     saTeachers = [];
     saAdmins = [];
     if (typeof window.syncOwnerAdProtection === 'function') {
@@ -2154,7 +2304,7 @@
   };
 
   // =========================================================================
-  // 9. SUPER ADMIN DASHBOARD (CRUD GURU, CRUD ADMIN PENGELOLA & SETTING)
+  // 9. SUPER ADMIN DASHBOARD (SEKOLAH, SUPABASE, CRUD ADMIN, CRUD GURU & SETTING)
   // =========================================================================
   window.toggleSuperAdminSidebar = function () {
     const sidebar = document.getElementById('superadmin-sidebar');
@@ -2169,7 +2319,7 @@
   };
 
   window.switchSuperAdminTab = function (tab) {
-    ['teachers', 'admins', 'setting'].forEach((t) => {
+    ['schools', 'teachers', 'admins', 'setting'].forEach((t) => {
       const secId = t === 'setting' ? 'section-setting' : `sa-section-${t}`;
       document.getElementById(secId)?.classList.toggle('hidden-element', t !== tab);
       const btn = document.getElementById(`sa-tab-${t}`);
@@ -2182,8 +2332,9 @@
     });
 
     const titles = {
+      schools: 'Kelola Sekolah & Link Khusus Admin',
       teachers: 'Kelola Pengguna Guru',
-      admins: 'Kelola Admin Pengelola',
+      admins: 'Kelola Admin Pengelola Sekolah',
       setting: 'Setting Sistem & Distribusi APK',
     };
     const titleEl = document.getElementById('sa-page-title');
@@ -2196,16 +2347,406 @@
       }
     }
 
-    if (tab === 'teachers') {
+    if (tab === 'schools') {
+      loadSuperAdminSchools();
+    } else if (tab === 'teachers') {
+      loadSuperAdminSchools();
       loadSuperAdminTeachers();
     } else if (tab === 'admins') {
+      loadSuperAdminSchools();
       loadSuperAdminAdmins();
     } else if (tab === 'setting' && typeof window.populateSettingFields === 'function') {
       window.populateSettingFields();
     }
   };
 
-  // --- CRUD PENGGUNA GURU ---
+  function populateSaSchoolSelects() {
+    const optsSchool = saSchools
+      .map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}${s.city ? ' (' + escapeHtml(s.city) + ')' : ''}</option>`)
+      .join('');
+
+    const adminSchoolSel = document.getElementById('sa-admin-school');
+    if (adminSchoolSel) {
+      const prev = adminSchoolSel.value;
+      adminSchoolSel.innerHTML = `<option value="">${saSchools.length > 0 ? 'Pilih Sekolah...' : 'Belum ada sekolah (buat di menu Kelola Sekolah)'}</option>${optsSchool}`;
+      if (prev) adminSchoolSel.value = prev;
+    }
+
+    const teacherSchoolSel = document.getElementById('sa-teacher-school');
+    if (teacherSchoolSel) {
+      const prev = teacherSchoolSel.value;
+      teacherSchoolSel.innerHTML = `<option value="">(Tanpa Sekolah / Umum)</option>${optsSchool}`;
+      if (prev) teacherSchoolSel.value = prev;
+    }
+
+    ['sa-admin-school-filter', 'sa-teacher-school-filter'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const prev = el.value;
+      el.innerHTML = `<option value="">Semua Sekolah</option>${optsSchool}`;
+      if (prev) el.value = prev;
+    });
+  }
+
+  // --- CRUD SEKOLAH & SUPABASE PER SEKOLAH ---
+  async function loadSuperAdminSchools() {
+    if (!superAdminToken) return;
+    try {
+      const data = await apiFetch('/api/superadmin/schools', {}, superAdminToken);
+      saSchools = Array.isArray(data.schools) ? data.schools : [];
+      if (data.defaultSupabase) {
+        saDefaultSupabase = data.defaultSupabase;
+      }
+      const badge = document.getElementById('sa-badge-schools');
+      if (badge) badge.textContent = String(saSchools.length);
+      populateSaSchoolSelects();
+      window.renderSuperAdminSchools();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }
+
+  window.renderSuperAdminSchools = function () {
+    const listEl = document.getElementById('sa-schools-list');
+    const statsEl = document.getElementById('sa-school-stats');
+    if (!listEl) return;
+
+    const activeCount = saSchools.filter((s) => s.active !== false).length;
+    const customSupabaseCount = saSchools.filter(
+      (s) => s.supabaseUrl && saDefaultSupabase.url && s.supabaseUrl !== saDefaultSupabase.url
+    ).length;
+    const totalPendingTeachers = saSchools.reduce((acc, s) => acc + (s.pendingTeacherCount || 0), 0);
+
+    if (statsEl) {
+      statsEl.innerHTML = `
+        <div class="bg-white border border-slate-200 rounded-xl p-4">
+          <p class="text-xs text-slate-500">Total Sekolah</p>
+          <p class="text-2xl font-bold font-mono text-slate-900 mt-1">${saSchools.length}</p>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-4">
+          <p class="text-xs text-slate-500">Sekolah Aktif</p>
+          <p class="text-2xl font-bold font-mono text-emerald-600 mt-1">${activeCount}</p>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-4">
+          <p class="text-xs text-slate-500">Supabase Khusus Sekolah</p>
+          <p class="text-2xl font-bold font-mono text-indigo-700 mt-1">${customSupabaseCount}</p>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-4">
+          <p class="text-xs text-slate-500">Guru Menunggu Persetujuan</p>
+          <p class="text-2xl font-bold font-mono text-amber-600 mt-1">${totalPendingTeachers}</p>
+        </div>
+      `;
+    }
+
+    const q = (document.getElementById('sa-school-search')?.value || '').trim().toLowerCase();
+    const filtered = saSchools.filter((s) => {
+      if (!q) return true;
+      return `${s.name} ${s.slug} ${s.npsn || ''} ${s.city || ''} ${s.level || ''}`.toLowerCase().includes(q);
+    });
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = `
+        <div class="bg-white border border-dashed border-slate-300 rounded-2xl p-10 text-center space-y-2">
+          <p class="text-sm font-bold text-slate-800">Belum Ada Profil Sekolah</p>
+          <p class="text-xs text-slate-500">Klik tombol "+ Tambah Sekolah" untuk mendaftarkan sekolah lengkap dengan setting Supabase dan link khusus Admin Pengelola.</p>
+        </div>
+      `;
+      return;
+    }
+
+    const origin = getAppPublicOrigin();
+    listEl.innerHTML = filtered
+      .map((s) => {
+        const adminLink = `${origin}/admin?school=${encodeURIComponent(s.slug)}`;
+        const portalLink = `${origin}/?school=${encodeURIComponent(s.slug)}`;
+        const isCustomSb = s.supabaseUrl && saDefaultSupabase.url && s.supabaseUrl !== saDefaultSupabase.url;
+        let sbHost = s.supabaseUrl || '-';
+        try {
+          sbHost = new URL(s.supabaseUrl).hostname;
+        } catch {}
+        const safeLogo = isSafeHttpUrlLocal(s.logoUrl) ? s.logoUrl : '';
+
+        return `
+          <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+            <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+              <div class="flex items-start gap-4 min-w-0">
+                ${
+                  safeLogo
+                    ? `<img src="${escapeHtml(safeLogo)}" alt="Logo" class="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0">`
+                    : `<div class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-700 font-black text-base flex items-center justify-center border border-indigo-100 shrink-0">${escapeHtml((s.name || 'S').slice(0, 2).toUpperCase())}</div>`
+                }
+                <div class="min-w-0 space-y-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h4 class="text-lg font-extrabold text-slate-900">${escapeHtml(s.name)}</h4>
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${s.active !== false ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">
+                      ${s.active !== false ? 'Aktif' : 'Nonaktif'}
+                    </span>
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700">${escapeHtml(s.level || 'SMK')}</span>
+                    ${
+                      isCustomSb
+                        ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700">Supabase Khusus</span>'
+                        : '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-500">Supabase Default</span>'
+                    }
+                  </div>
+                  <p class="text-xs text-slate-500">
+                    ${s.npsn ? `NPSN: <strong class="font-mono text-slate-700">${escapeHtml(s.npsn)}</strong> · ` : ''}
+                    ${s.city ? `${escapeHtml(s.city)} · ` : ''}
+                    ${s.principalName ? `Kepsek: ${escapeHtml(s.principalName)} · ` : ''}
+                    Supabase: <span class="font-mono text-slate-700">${escapeHtml(sbHost)}</span>
+                  </p>
+                  ${
+                    s.address || s.email || s.phone
+                      ? `<p class="text-[11px] text-slate-400">${[s.address, s.email, s.phone].filter(Boolean).map(escapeHtml).join(' · ')}</p>`
+                      : ''
+                  }
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <button type="button" data-sa-action="add-admin-school" data-id="${escapeHtml(s.id)}" class="px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold rounded-xl transition-colors">+ Admin Sekolah</button>
+                <button type="button" data-sa-action="edit-school" data-id="${escapeHtml(s.id)}" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-colors">Edit &amp; Supabase</button>
+                <button type="button" data-sa-action="delete-school" data-id="${escapeHtml(s.id)}" class="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold rounded-xl transition-colors">Hapus</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+              <div class="bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-100">
+                <p class="text-[10px] font-bold text-slate-500 uppercase">Admin Sekolah</p>
+                <p class="text-base font-extrabold font-mono text-slate-900">${s.adminCount || 0}</p>
+              </div>
+              <div class="bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-100">
+                <p class="text-[10px] font-bold text-slate-500 uppercase">Guru Sekolah</p>
+                <p class="text-base font-extrabold font-mono text-slate-900">${s.teacherCount || 0}</p>
+              </div>
+              <div class="bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-100">
+                <p class="text-[10px] font-bold text-slate-500 uppercase">Guru Pending</p>
+                <p class="text-base font-extrabold font-mono text-amber-600">${s.pendingTeacherCount || 0}</p>
+              </div>
+              <div class="bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-100">
+                <p class="text-[10px] font-bold text-slate-500 uppercase">Paket Soal CBT</p>
+                <p class="text-base font-extrabold font-mono text-indigo-700">${s.packageCount || 0}</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+              <div class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-3 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="text-[10px] font-extrabold text-indigo-700 uppercase">Link Khusus Admin Pengelola</p>
+                  <p class="text-xs font-mono text-slate-800 truncate mt-0.5">${escapeHtml(adminLink)}</p>
+                </div>
+                <button type="button" data-sa-action="copy-admin-link" data-slug="${escapeHtml(s.slug)}" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold rounded-lg shrink-0">Salin Link</button>
+              </div>
+              <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="text-[10px] font-extrabold text-emerald-700 uppercase">Link Portal Siswa &amp; Guru</p>
+                  <p class="text-xs font-mono text-slate-800 truncate mt-0.5">${escapeHtml(portalLink)}</p>
+                </div>
+                <button type="button" data-sa-action="copy-portal-link" data-slug="${escapeHtml(s.slug)}" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold rounded-lg shrink-0">Salin Link</button>
+              </div>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    listEl.querySelectorAll('[data-sa-action]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const action = btn.getAttribute('data-sa-action');
+        const id = btn.getAttribute('data-id') || '';
+        const slug = btn.getAttribute('data-slug') || '';
+        if (action === 'edit-school') window.openSaSchoolModal(id);
+        else if (action === 'delete-school') window.deleteSaSchool(id);
+        else if (action === 'add-admin-school') window.openSaAdminModal(null, id);
+        else if (action === 'copy-admin-link') {
+          copyTextSafe(`${origin}/admin?school=${encodeURIComponent(slug)}`, 'Link khusus Admin Pengelola sekolah disalin!');
+        } else if (action === 'copy-portal-link') {
+          copyTextSafe(`${origin}/?school=${encodeURIComponent(slug)}`, 'Link portal Siswa & Guru sekolah disalin!');
+        }
+      });
+    });
+  };
+
+  window.onSaSchoolNameInput = function () {
+    const editId = document.getElementById('sa-school-edit-id')?.value || '';
+    if (editId) return;
+    const name = document.getElementById('sa-school-name')?.value || '';
+    const slugEl = document.getElementById('sa-school-slug');
+    if (slugEl) slugEl.value = slugifySchoolLocal(name);
+  };
+
+  window.fillDefaultSupabaseInSchoolModal = function () {
+    const urlEl = document.getElementById('sa-school-supabase-url');
+    const keyEl = document.getElementById('sa-school-supabase-key');
+    const defUrl = saDefaultSupabase.url || 'https://mmxwxeflojxrbakwjvsm.supabase.co';
+    const defKey = saDefaultSupabase.anonKey || '';
+    if (urlEl) urlEl.value = defUrl;
+    if (keyEl && defKey) keyEl.value = defKey;
+    const statusEl = document.getElementById('sa-school-supabase-status');
+    if (statusEl) {
+      statusEl.textContent = 'Default diisi';
+      statusEl.className = 'text-[11px] font-bold text-slate-600';
+    }
+  };
+
+  window.testSaSchoolSupabase = async function () {
+    const url = (document.getElementById('sa-school-supabase-url')?.value || '').trim();
+    const key = (document.getElementById('sa-school-supabase-key')?.value || '').trim();
+    const statusEl = document.getElementById('sa-school-supabase-status');
+    if (!url.startsWith('https://') || !key) {
+      notify('Isi Supabase Project URL (https://...) dan Anon Key terlebih dahulu.', 'error');
+      return;
+    }
+    try {
+      const testClient = window.supabase.createClient(url, key);
+      const { error } = await testClient.from('settings').select('id').limit(1);
+      if (error) throw error;
+      if (statusEl) {
+        statusEl.textContent = 'Terhubung ✓';
+        statusEl.className = 'text-[11px] font-bold text-emerald-600';
+      }
+      notify('Koneksi Supabase sekolah berhasil terhubung!', 'success');
+    } catch (e) {
+      if (statusEl) {
+        statusEl.textContent = 'Gagal ✕';
+        statusEl.className = 'text-[11px] font-bold text-rose-600';
+      }
+      notify('Gagal terhubung ke Supabase sekolah: ' + (e.message || e), 'error');
+    }
+  };
+
+  window.openSaSchoolModal = function (schoolId = null) {
+    const s = schoolId ? saSchools.find((item) => item.id === schoolId) : null;
+    document.getElementById('sa-school-edit-id').value = s ? s.id : '';
+    document.getElementById('sa-school-name').value = s ? s.name : '';
+    document.getElementById('sa-school-slug').value = s ? s.slug : '';
+    document.getElementById('sa-school-level').value = s ? (s.level || 'SMK') : 'SMK';
+    document.getElementById('sa-school-npsn').value = s ? (s.npsn || '') : '';
+    document.getElementById('sa-school-city').value = s ? (s.city || '') : '';
+    document.getElementById('sa-school-principal').value = s ? (s.principalName || '') : '';
+    document.getElementById('sa-school-email').value = s ? (s.email || '') : '';
+    document.getElementById('sa-school-phone').value = s ? (s.phone || '') : '';
+    document.getElementById('sa-school-address').value = s ? (s.address || '') : '';
+    document.getElementById('sa-school-logo').value = s ? (s.logoUrl || '') : '';
+    document.getElementById('sa-school-supabase-url').value = s ? s.supabaseUrl : (saDefaultSupabase.url || '');
+    document.getElementById('sa-school-supabase-key').value = s ? s.supabaseAnonKey : (saDefaultSupabase.anonKey || '');
+    const activeEl = document.getElementById('sa-school-active');
+    if (activeEl) activeEl.checked = s ? s.active !== false : true;
+    const statusEl = document.getElementById('sa-school-supabase-status');
+    if (statusEl) statusEl.textContent = '';
+
+    const titleEl = document.getElementById('modal-sa-school-title');
+    if (titleEl) titleEl.textContent = s ? 'Edit Profil & Supabase Sekolah' : 'Tambah Profil Sekolah';
+    if (typeof window.openModal === 'function') window.openModal('modal-sa-school');
+  };
+
+  window.saveSaSchool = async function () {
+    const editId = document.getElementById('sa-school-edit-id')?.value || '';
+    const name = (document.getElementById('sa-school-name')?.value || '').trim();
+    const slug = slugifySchoolLocal(document.getElementById('sa-school-slug')?.value || name);
+    const level = document.getElementById('sa-school-level')?.value || 'SMK';
+    const npsn = (document.getElementById('sa-school-npsn')?.value || '').replace(/\s+/g, '').trim();
+    const city = (document.getElementById('sa-school-city')?.value || '').trim();
+    const principalName = (document.getElementById('sa-school-principal')?.value || '').trim();
+    const email = (document.getElementById('sa-school-email')?.value || '').trim().toLowerCase();
+    const phone = (document.getElementById('sa-school-phone')?.value || '').trim();
+    const address = (document.getElementById('sa-school-address')?.value || '').trim();
+    const logoUrl = (document.getElementById('sa-school-logo')?.value || '').trim();
+    const supabaseUrl = (document.getElementById('sa-school-supabase-url')?.value || '').trim();
+    const supabaseAnonKey = (document.getElementById('sa-school-supabase-key')?.value || '').trim();
+    const active = Boolean(document.getElementById('sa-school-active')?.checked);
+    const btn = document.getElementById('btn-sa-save-school');
+
+    if (name.length < 3) {
+      notify('Nama sekolah minimal 3 karakter.', 'error');
+      return;
+    }
+    if (slug.length < 3) {
+      notify('Kode slug sekolah minimal 3 karakter.', 'error');
+      return;
+    }
+    if (!/^[A-Za-z0-9]{4,20}$/.test(npsn)) {
+      notify('NPSN sekolah wajib diisi (4–20 karakter/angka, contoh: 20321849).', 'error');
+      document.getElementById('sa-school-npsn')?.focus();
+      return;
+    }
+    if (!supabaseUrl.startsWith('https://') || !supabaseAnonKey) {
+      notify('Supabase Project URL (https://...) dan Anon Public Key wajib diisi.', 'error');
+      return;
+    }
+
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
+    }
+    try {
+      const payload = {
+        name,
+        slug,
+        level,
+        npsn,
+        city,
+        principalName,
+        email,
+        phone,
+        address,
+        logoUrl,
+        supabaseUrl,
+        supabaseAnonKey,
+        active,
+      };
+      if (editId) {
+        await apiFetch(
+          `/api/superadmin/schools/${encodeURIComponent(editId)}`,
+          { method: 'PUT', body: JSON.stringify(payload) },
+          superAdminToken
+        );
+        notify('Profil & setting Supabase sekolah berhasil diperbarui.', 'success');
+      } else {
+        await apiFetch(
+          '/api/superadmin/schools',
+          { method: 'POST', body: JSON.stringify(payload) },
+          superAdminToken
+        );
+        notify('Sekolah baru & link khusus Admin Pengelola berhasil dibuat!', 'success');
+      }
+      if (typeof window.closeModal === 'function') window.closeModal('modal-sa-school');
+      await loadSuperAdminSchools();
+      await loadSuperAdminAdmins();
+      await loadSuperAdminTeachers();
+      if (typeof window.refreshPublicSchoolsList === 'function') {
+        window.refreshPublicSchoolsList(window.__ACTIVE_PORTAL_SCHOOL_SLUG__ || '');
+      }
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Simpan Sekolah';
+      }
+    }
+  };
+
+  window.deleteSaSchool = async function (schoolId) {
+    const s = saSchools.find((item) => item.id === schoolId);
+    const ok = typeof window.showConfirm === 'function'
+      ? await window.showConfirm(`Hapus sekolah "${s?.name || ''}"? Tautan sekolah pada admin dan guru terkait akan dilepas.`, 'Hapus Sekolah')
+      : true;
+    if (!ok) return;
+    try {
+      await apiFetch(`/api/superadmin/schools/${encodeURIComponent(schoolId)}`, { method: 'DELETE' }, superAdminToken);
+      notify('Sekolah berhasil dihapus.', 'success');
+      await loadSuperAdminSchools();
+      await loadSuperAdminAdmins();
+      await loadSuperAdminTeachers();
+      if (typeof window.refreshPublicSchoolsList === 'function') {
+        window.refreshPublicSchoolsList(window.__ACTIVE_PORTAL_SCHOOL_SLUG__ || '');
+      }
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  };
+
+  // --- CRUD PENGGUNA GURU (SUPER ADMIN) ---
   async function loadSuperAdminTeachers() {
     if (!superAdminToken) return;
     try {
@@ -2225,7 +2766,7 @@
     if (!tbody) return;
 
     const totalPkg = saTeachers.reduce((acc, t) => acc + (t.packageCount || 0), 0);
-    const uniqueMapel = new Set(saTeachers.map((t) => (t.subject || 'Umum').trim()).filter(Boolean)).size;
+    const pendingCount = saTeachers.filter((t) => t.approvalStatus === 'pending').length;
 
     if (statsEl) {
       statsEl.innerHTML = `
@@ -2234,8 +2775,8 @@
           <p class="text-2xl font-bold font-mono text-slate-900 mt-1">${saTeachers.length}</p>
         </div>
         <div class="bg-white border border-slate-200 rounded-xl p-4">
-          <p class="text-xs text-slate-500">Variasi Mata Pelajaran</p>
-          <p class="text-2xl font-bold font-mono text-indigo-700 mt-1">${uniqueMapel}</p>
+          <p class="text-xs text-slate-500">Menunggu Persetujuan Admin</p>
+          <p class="text-2xl font-bold font-mono text-amber-600 mt-1">${pendingCount}</p>
         </div>
         <div class="bg-white border border-slate-200 rounded-xl p-4">
           <p class="text-xs text-slate-500">Total Paket Soal Dibuat</p>
@@ -2245,42 +2786,65 @@
     }
 
     const q = (document.getElementById('sa-teacher-search')?.value || '').trim().toLowerCase();
+    const schoolFilter = document.getElementById('sa-teacher-school-filter')?.value || '';
     const filtered = saTeachers.filter((t) => {
+      if (schoolFilter && t.schoolId !== schoolFilter) return false;
       if (!q) return true;
-      return `${t.name} ${t.email} ${t.subject} ${t.nip || ''}`.toLowerCase().includes(q);
+      return `${t.name} ${t.email} ${t.subject} ${t.school || ''} ${t.nip || ''}`.toLowerCase().includes(q);
     });
 
     if (filtered.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="6" class="px-5 py-10 text-center text-xs text-slate-500">Belum ada akun guru yang sesuai.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" class="px-5 py-10 text-center text-xs text-slate-500">Belum ada akun guru yang sesuai.</td></tr>';
       return;
     }
 
     tbody.innerHTML = filtered
-      .map(
-        (t) => `
+      .map((t) => {
+        const st = t.approvalStatus || 'approved';
+        const stCls =
+          st === 'pending'
+            ? 'text-amber-700 bg-amber-50'
+            : st === 'rejected'
+            ? 'text-rose-700 bg-rose-50'
+            : 'text-emerald-700 bg-emerald-50';
+        const stLbl = st === 'pending' ? 'Menunggu' : st === 'rejected' ? 'Ditolak' : 'Disetujui';
+        return `
         <tr class="hover:bg-slate-50 transition-colors">
           <td class="px-5 py-3.5 font-bold text-slate-900">${escapeHtml(t.name)}</td>
           <td class="px-5 py-3.5 font-mono text-indigo-700">${escapeHtml(t.email)}</td>
-          <td class="px-5 py-3.5 text-slate-700">${escapeHtml(t.subject || 'Umum')}</td>
-          <td class="px-5 py-3.5 font-mono text-slate-500">${escapeHtml(t.nip || '-')}</td>
+          <td class="px-5 py-3.5 text-slate-700 font-semibold">${escapeHtml(t.school || 'Umum')}</td>
+          <td class="px-5 py-3.5 text-slate-600">${escapeHtml(t.subject || 'Umum')}</td>
+          <td class="px-5 py-3.5"><span class="px-2 py-0.5 rounded-md font-bold text-[11px] ${stCls}">${stLbl}</span></td>
           <td class="px-5 py-3.5 text-center font-mono font-bold text-slate-700">${t.packageCount || 0}</td>
           <td class="px-5 py-3.5 text-right space-x-2 whitespace-nowrap">
-            <button type="button" onclick="openSaTeacherModal('${t.id}')" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg transition-colors">Edit</button>
-            <button type="button" onclick="deleteSaTeacher('${t.id}')" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold rounded-lg transition-colors">Hapus</button>
+            <button type="button" data-sa-t-action="edit" data-id="${escapeHtml(t.id)}" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg transition-colors">Edit</button>
+            <button type="button" data-sa-t-action="delete" data-id="${escapeHtml(t.id)}" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold rounded-lg transition-colors">Hapus</button>
           </td>
         </tr>
-      `
-      )
+      `;
+      })
       .join('');
+
+    tbody.querySelectorAll('[data-sa-t-action]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-id') || '';
+        const action = btn.getAttribute('data-sa-t-action');
+        if (action === 'edit') window.openSaTeacherModal(id);
+        else if (action === 'delete') window.deleteSaTeacher(id);
+      });
+    });
   };
 
   window.openSaTeacherModal = function (teacherId = null) {
+    populateSaSchoolSelects();
     const t = teacherId ? saTeachers.find((item) => item.id === teacherId) : null;
     document.getElementById('sa-teacher-edit-id').value = t ? t.id : '';
+    document.getElementById('sa-teacher-school').value = t ? (t.schoolId || '') : '';
     document.getElementById('sa-teacher-name').value = t ? t.name : '';
     document.getElementById('sa-teacher-email').value = t ? t.email : '';
     document.getElementById('sa-teacher-subject').value = t ? (t.subject || '') : '';
     document.getElementById('sa-teacher-nip').value = t ? (t.nip || '') : '';
+    document.getElementById('sa-teacher-approval').value = t ? (t.approvalStatus || 'approved') : 'approved';
     document.getElementById('sa-teacher-pwd').value = '';
 
     const titleEl = document.getElementById('modal-sa-teacher-title');
@@ -2288,18 +2852,20 @@
     if (titleEl) titleEl.textContent = t ? 'Edit Akun Guru' : 'Tambah Akun Guru';
     if (pwdLabelEl) {
       pwdLabelEl.textContent = t
-        ? 'Password Baru (Kosongkan jika tidak diubah)'
-        : 'Password Awal (Min. 6 karakter)';
+        ? 'Password Baru (Opsional)'
+        : 'Password Awal (Min. 6)';
     }
     if (typeof window.openModal === 'function') window.openModal('modal-sa-teacher');
   };
 
   window.saveSaTeacher = async function () {
     const editId = document.getElementById('sa-teacher-edit-id')?.value || '';
+    const schoolId = document.getElementById('sa-teacher-school')?.value || '';
     const name = (document.getElementById('sa-teacher-name')?.value || '').trim();
     const email = (document.getElementById('sa-teacher-email')?.value || '').trim().toLowerCase();
     const subject = (document.getElementById('sa-teacher-subject')?.value || '').trim() || 'Umum';
     const nip = (document.getElementById('sa-teacher-nip')?.value || '').trim();
+    const approvalStatus = document.getElementById('sa-teacher-approval')?.value || 'approved';
     const password = document.getElementById('sa-teacher-pwd')?.value || '';
     const btn = document.getElementById('btn-sa-save-teacher');
 
@@ -2325,7 +2891,7 @@
       btn.textContent = 'Menyimpan...';
     }
     try {
-      const payload = { name, email, subject, nip };
+      const payload = { name, email, subject, nip, schoolId, approvalStatus };
       if (password) payload.password = password;
 
       if (editId) {
@@ -2345,6 +2911,7 @@
       }
       if (typeof window.closeModal === 'function') window.closeModal('modal-sa-teacher');
       await loadSuperAdminTeachers();
+      await loadSuperAdminSchools();
     } catch (err) {
       notify(err.message, 'error');
     } finally {
@@ -2365,12 +2932,13 @@
       await apiFetch(`/api/superadmin/teachers/${encodeURIComponent(teacherId)}`, { method: 'DELETE' }, superAdminToken);
       notify('Akun guru berhasil dihapus.', 'success');
       await loadSuperAdminTeachers();
+      await loadSuperAdminSchools();
     } catch (err) {
       notify(err.message, 'error');
     }
   };
 
-  // --- CRUD ADMIN PENGELOLA ---
+  // --- CRUD ADMIN PENGELOLA (SUPER ADMIN) ---
   async function loadSuperAdminAdmins() {
     if (!superAdminToken) return;
     try {
@@ -2410,16 +2978,19 @@
     }
 
     const q = (document.getElementById('sa-admin-search')?.value || '').trim().toLowerCase();
+    const schoolFilter = document.getElementById('sa-admin-school-filter')?.value || '';
     const filtered = saAdmins.filter((a) => {
+      if (schoolFilter && a.schoolId !== schoolFilter) return false;
       if (!q) return true;
-      return `${a.name} ${a.email || ''}`.toLowerCase().includes(q);
+      return `${a.name} ${a.email || ''} ${a.schoolName || ''}`.toLowerCase().includes(q);
     });
 
     if (filtered.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5" class="px-5 py-10 text-center text-xs text-slate-500">Belum ada akun Admin Pengelola. Klik "+ Tambah Admin Pengelola" untuk membuat.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" class="px-5 py-10 text-center text-xs text-slate-500">Belum ada akun Admin Pengelola. Klik "+ Tambah Admin Pengelola" untuk membuat.</td></tr>';
       return;
     }
 
+    const origin = getAppPublicOrigin();
     tbody.innerHTML = filtered
       .map(
         (a) => `
@@ -2427,24 +2998,47 @@
           <td class="px-5 py-3.5 font-bold text-slate-900">${escapeHtml(a.name)}</td>
           <td class="px-5 py-3.5 font-mono text-indigo-700">${escapeHtml(a.email || '')}</td>
           <td class="px-5 py-3.5">
+            <span class="font-semibold text-slate-800">${escapeHtml(a.schoolName || 'Belum Ditautkan')}</span>
+            ${
+              a.schoolSlug
+                ? `<button type="button" data-sa-adm-action="copy-link" data-slug="${escapeHtml(a.schoolSlug)}" class="ml-2 text-[10px] font-bold text-indigo-600 hover:underline">Salin Link</button>`
+                : ''
+            }
+          </td>
+          <td class="px-5 py-3.5">
             <span class="font-bold ${a.active !== false ? 'text-emerald-700' : 'text-amber-700'}">
               ${a.active !== false ? 'Aktif' : 'Nonaktif'}
             </span>
           </td>
           <td class="px-5 py-3.5 text-slate-500">${formatDateShort(a.updatedAt || a.createdAt)}</td>
           <td class="px-5 py-3.5 text-right space-x-2 whitespace-nowrap">
-            <button type="button" onclick="openSaAdminModal('${a.id}')" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg transition-colors">Edit</button>
-            <button type="button" onclick="deleteSaAdmin('${a.id}')" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold rounded-lg transition-colors">Hapus</button>
+            <button type="button" data-sa-adm-action="edit" data-id="${escapeHtml(a.id)}" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg transition-colors">Edit</button>
+            <button type="button" data-sa-adm-action="delete" data-id="${escapeHtml(a.id)}" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold rounded-lg transition-colors">Hapus</button>
           </td>
         </tr>
       `
       )
       .join('');
+
+    tbody.querySelectorAll('[data-sa-adm-action]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const action = btn.getAttribute('data-sa-adm-action');
+        const id = btn.getAttribute('data-id') || '';
+        const slug = btn.getAttribute('data-slug') || '';
+        if (action === 'edit') window.openSaAdminModal(id);
+        else if (action === 'delete') window.deleteSaAdmin(id);
+        else if (action === 'copy-link') {
+          copyTextSafe(`${origin}/admin?school=${encodeURIComponent(slug)}`, 'Link khusus Admin Pengelola sekolah disalin!');
+        }
+      });
+    });
   };
 
-  window.openSaAdminModal = function (adminId = null) {
+  window.openSaAdminModal = function (adminId = null, preselectSchoolId = '') {
+    populateSaSchoolSelects();
     const a = adminId ? saAdmins.find((item) => item.id === adminId) : null;
     document.getElementById('sa-admin-edit-id').value = a ? a.id : '';
+    document.getElementById('sa-admin-school').value = a ? (a.schoolId || '') : (preselectSchoolId || '');
     document.getElementById('sa-admin-name').value = a ? a.name : '';
     document.getElementById('sa-admin-email').value = a ? (a.email || '') : '';
     document.getElementById('sa-admin-pwd').value = '';
@@ -2453,7 +3047,7 @@
 
     const titleEl = document.getElementById('modal-sa-admin-title');
     const pwdLabelEl = document.getElementById('sa-admin-pwd-label');
-    if (titleEl) titleEl.textContent = a ? 'Edit Admin Pengelola' : 'Tambah Admin Pengelola';
+    if (titleEl) titleEl.textContent = a ? 'Edit Admin Pengelola' : 'Tambah Admin Pengelola Sekolah';
     if (pwdLabelEl) {
       pwdLabelEl.textContent = a
         ? 'Password Baru (Kosongkan jika tidak diubah)'
@@ -2464,12 +3058,17 @@
 
   window.saveSaAdmin = async function () {
     const editId = document.getElementById('sa-admin-edit-id')?.value || '';
+    const schoolId = (document.getElementById('sa-admin-school')?.value || '').trim();
     const name = (document.getElementById('sa-admin-name')?.value || '').trim();
     const email = (document.getElementById('sa-admin-email')?.value || '').trim().toLowerCase();
     const password = document.getElementById('sa-admin-pwd')?.value || '';
     const active = Boolean(document.getElementById('sa-admin-active')?.checked);
     const btn = document.getElementById('btn-sa-save-admin');
 
+    if (saSchools.length > 0 && !schoolId) {
+      notify('Pilih sekolah yang dikelola oleh Admin ini.', 'error');
+      return;
+    }
     if (name.length < 2) {
       notify('Nama Admin Pengelola minimal 2 karakter.', 'error');
       return;
@@ -2492,7 +3091,7 @@
       btn.textContent = 'Menyimpan...';
     }
     try {
-      const payload = { name, email, active };
+      const payload = { name, email, active, schoolId };
       if (password) payload.password = password;
 
       if (editId) {
@@ -2508,10 +3107,11 @@
           { method: 'POST', body: JSON.stringify(payload) },
           superAdminToken
         );
-        notify('Admin Pengelola baru berhasil ditambahkan.', 'success');
+        notify('Admin Pengelola sekolah berhasil ditambahkan.', 'success');
       }
       if (typeof window.closeModal === 'function') window.closeModal('modal-sa-admin');
       await loadSuperAdminAdmins();
+      await loadSuperAdminSchools();
     } catch (err) {
       notify(err.message, 'error');
     } finally {
@@ -2532,6 +3132,292 @@
       await apiFetch(`/api/superadmin/admins/${encodeURIComponent(adminId)}`, { method: 'DELETE' }, superAdminToken);
       notify('Akun Admin Pengelola berhasil dihapus.', 'success');
       await loadSuperAdminAdmins();
+      await loadSuperAdminSchools();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  };
+
+  // =========================================================================
+  // 10. ADMIN PENGELOLA: KELOLA GURU SEKOLAH & PERSETUJUAN AKUN GURU
+  // =========================================================================
+  window.copyCurrentSchoolPortalLinks = function () {
+    const slug = window.user?.schoolSlug || adminPortalSchoolContext?.slug || '';
+    if (!slug) return;
+    const url = `${getAppPublicOrigin()}/?school=${encodeURIComponent(slug)}`;
+    copyTextSafe(url, 'Link Portal Siswa & Guru sekolah Anda berhasil disalin!');
+  };
+
+  window.loadAdminSchoolTeachers = async function () {
+    if (!adminServerToken) return;
+    try {
+      const data = await apiFetch('/api/admin/teachers', {}, adminServerToken);
+      adminSchoolTeachers = Array.isArray(data.teachers) ? data.teachers : [];
+      const pendingCnt = adminSchoolTeachers.filter((t) => t.approvalStatus === 'pending').length;
+      const badge = document.getElementById('admin-pending-teacher-badge');
+      if (badge) {
+        badge.textContent = String(pendingCnt);
+        badge.classList.toggle('hidden-element', pendingCnt === 0);
+      }
+      window.renderAdminSchoolTeachers();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  };
+
+  window.renderAdminSchoolTeachers = function () {
+    const tbody = document.getElementById('admin-school-teachers-tbody');
+    const statsEl = document.getElementById('admin-school-teacher-stats');
+    const pendingCard = document.getElementById('admin-pending-teachers-card');
+    const pendingList = document.getElementById('admin-pending-teachers-list');
+    const subtitleEl = document.getElementById('admin-school-teachers-subtitle');
+    if (!tbody) return;
+
+    const schoolName = window.user?.schoolName || '';
+    if (subtitleEl && schoolName) {
+      subtitleEl.textContent = `Khusus mengelola dan menyetujui pendaftaran akun guru untuk ${schoolName}.`;
+    }
+
+    const pendingTeachers = adminSchoolTeachers.filter((t) => t.approvalStatus === 'pending');
+    const approvedCount = adminSchoolTeachers.filter((t) => t.approvalStatus !== 'pending' && t.approvalStatus !== 'rejected' && t.active !== false).length;
+
+    if (statsEl) {
+      statsEl.innerHTML = `
+        <div class="bg-white border border-slate-200 rounded-xl p-4">
+          <p class="text-xs text-slate-500">Total Guru Sekolah</p>
+          <p class="text-2xl font-bold font-mono text-slate-900 mt-1">${adminSchoolTeachers.length}</p>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-4">
+          <p class="text-xs text-slate-500">Menunggu Persetujuan</p>
+          <p class="text-2xl font-bold font-mono text-amber-600 mt-1">${pendingTeachers.length}</p>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-4">
+          <p class="text-xs text-slate-500">Guru Aktif &amp; Disetujui</p>
+          <p class="text-2xl font-bold font-mono text-emerald-600 mt-1">${approvedCount}</p>
+        </div>
+      `;
+    }
+
+    if (pendingCard && pendingList) {
+      pendingCard.classList.toggle('hidden-element', pendingTeachers.length === 0);
+      if (pendingTeachers.length > 0) {
+        pendingList.innerHTML = pendingTeachers
+          .map(
+            (t) => `
+            <div class="bg-white border border-amber-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-xs font-extrabold text-slate-900">${escapeHtml(t.name)}</p>
+                <p class="text-[11px] font-mono text-indigo-700 truncate">${escapeHtml(t.email)}</p>
+                <p class="text-[11px] text-slate-500">Mapel: ${escapeHtml(t.subject || 'Umum')}${t.nip ? ` · NIP: ${escapeHtml(t.nip)}` : ''} · Daftar ${formatDateShort(t.createdAt)}</p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button" data-adm-t-action="approve" data-id="${escapeHtml(t.id)}" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition-colors">Setujui</button>
+                <button type="button" data-adm-t-action="reject" data-id="${escapeHtml(t.id)}" class="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold rounded-lg transition-colors">Tolak</button>
+              </div>
+            </div>
+          `
+          )
+          .join('');
+        pendingList.querySelectorAll('[data-adm-t-action]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const action = btn.getAttribute('data-adm-t-action');
+            const id = btn.getAttribute('data-id') || '';
+            if (action === 'approve') window.approveAdminTeacher(id);
+            else if (action === 'reject') window.rejectAdminTeacher(id);
+          });
+        });
+      }
+    }
+
+    const q = (document.getElementById('admin-teacher-search')?.value || '').trim().toLowerCase();
+    const filtered = adminSchoolTeachers.filter((t) => {
+      if (!q) return true;
+      return `${t.name} ${t.email} ${t.subject} ${t.nip || ''}`.toLowerCase().includes(q);
+    });
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" class="px-5 py-10 text-center text-xs text-slate-500">Belum ada guru terdaftar di sekolah Anda.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = filtered
+      .map((t) => {
+        const st = t.approvalStatus || 'approved';
+        const stCls =
+          st === 'pending'
+            ? 'text-amber-700 bg-amber-50'
+            : st === 'rejected'
+            ? 'text-rose-700 bg-rose-50'
+            : t.active === false
+            ? 'text-slate-600 bg-slate-100'
+            : 'text-emerald-700 bg-emerald-50';
+        const stLbl =
+          st === 'pending'
+            ? 'Menunggu'
+            : st === 'rejected'
+            ? 'Ditolak'
+            : t.active === false
+            ? 'Nonaktif'
+            : 'Aktif';
+        return `
+        <tr class="hover:bg-slate-50 transition-colors">
+          <td class="px-5 py-3.5 font-bold text-slate-900">${escapeHtml(t.name)}</td>
+          <td class="px-5 py-3.5 font-mono text-indigo-700">${escapeHtml(t.email)}</td>
+          <td class="px-5 py-3.5 text-slate-700">${escapeHtml(t.subject || 'Umum')}</td>
+          <td class="px-5 py-3.5"><span class="px-2 py-0.5 rounded-md font-bold text-[11px] ${stCls}">${stLbl}</span></td>
+          <td class="px-5 py-3.5 text-center font-mono font-bold text-slate-700">${t.packageCount || 0}</td>
+          <td class="px-5 py-3.5 text-right space-x-2 whitespace-nowrap">
+            ${st !== 'approved' ? `<button type="button" data-adm-t-action="approve" data-id="${escapeHtml(t.id)}" class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold rounded-lg transition-colors">Setujui</button>` : ''}
+            <button type="button" data-adm-t-action="edit" data-id="${escapeHtml(t.id)}" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-lg transition-colors">Edit</button>
+            <button type="button" data-adm-t-action="delete" data-id="${escapeHtml(t.id)}" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold rounded-lg transition-colors">Hapus</button>
+          </td>
+        </tr>
+      `;
+      })
+      .join('');
+
+    tbody.querySelectorAll('[data-adm-t-action]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const action = btn.getAttribute('data-adm-t-action');
+        const id = btn.getAttribute('data-id') || '';
+        if (action === 'approve') window.approveAdminTeacher(id);
+        else if (action === 'edit') window.openAdminTeacherModal(id);
+        else if (action === 'delete') window.deleteAdminTeacher(id);
+      });
+    });
+  };
+
+  window.openAdminTeacherModal = function (teacherId = null) {
+    const t = teacherId ? adminSchoolTeachers.find((item) => item.id === teacherId) : null;
+    document.getElementById('admin-teacher-edit-id').value = t ? t.id : '';
+    document.getElementById('admin-teacher-name').value = t ? t.name : '';
+    document.getElementById('admin-teacher-email').value = t ? t.email : '';
+    document.getElementById('admin-teacher-subject').value = t ? (t.subject || '') : '';
+    document.getElementById('admin-teacher-nip').value = t ? (t.nip || '') : '';
+    document.getElementById('admin-teacher-pwd').value = '';
+    const activeEl = document.getElementById('admin-teacher-active');
+    if (activeEl) activeEl.checked = t ? t.active !== false : true;
+    const activeWrap = document.getElementById('admin-teacher-active-wrap');
+    if (activeWrap) activeWrap.classList.toggle('hidden-element', !t);
+
+    const titleEl = document.getElementById('modal-admin-teacher-title');
+    const pwdLabelEl = document.getElementById('admin-teacher-pwd-label');
+    if (titleEl) titleEl.textContent = t ? 'Edit Guru Sekolah' : 'Tambah Guru Sekolah';
+    if (pwdLabelEl) {
+      pwdLabelEl.textContent = t
+        ? 'Password Baru (Kosongkan jika tidak diubah)'
+        : 'Password Awal (Min. 6 karakter)';
+    }
+    if (typeof window.openModal === 'function') window.openModal('modal-admin-teacher');
+  };
+
+  window.saveAdminTeacher = async function () {
+    const editId = document.getElementById('admin-teacher-edit-id')?.value || '';
+    const name = (document.getElementById('admin-teacher-name')?.value || '').trim();
+    const email = (document.getElementById('admin-teacher-email')?.value || '').trim().toLowerCase();
+    const subject = (document.getElementById('admin-teacher-subject')?.value || '').trim() || 'Umum';
+    const nip = (document.getElementById('admin-teacher-nip')?.value || '').trim();
+    const password = document.getElementById('admin-teacher-pwd')?.value || '';
+    const active = Boolean(document.getElementById('admin-teacher-active')?.checked);
+    const btn = document.getElementById('btn-admin-save-teacher');
+
+    if (name.length < 3) {
+      notify('Nama lengkap guru minimal 3 karakter.', 'error');
+      return;
+    }
+    if (!isBelajarIdEmail(email)) {
+      notify('Email guru wajib menggunakan domain belajar.id.', 'error');
+      return;
+    }
+    if (!editId && password.length < 6) {
+      notify('Password awal guru minimal 6 karakter.', 'error');
+      return;
+    }
+    if (editId && password && password.length < 6) {
+      notify('Password baru guru minimal 6 karakter.', 'error');
+      return;
+    }
+
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
+    }
+    try {
+      const payload = { name, email, subject, nip };
+      if (editId) payload.active = active;
+      if (password) payload.password = password;
+
+      if (editId) {
+        await apiFetch(
+          `/api/admin/teachers/${encodeURIComponent(editId)}`,
+          { method: 'PUT', body: JSON.stringify(payload) },
+          adminServerToken
+        );
+        notify('Data guru sekolah berhasil diperbarui.', 'success');
+      } else {
+        await apiFetch(
+          '/api/admin/teachers',
+          { method: 'POST', body: JSON.stringify(payload) },
+          adminServerToken
+        );
+        notify('Akun guru sekolah berhasil ditambahkan dan langsung aktif.', 'success');
+      }
+      if (typeof window.closeModal === 'function') window.closeModal('modal-admin-teacher');
+      await window.loadAdminSchoolTeachers();
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Simpan Guru';
+      }
+    }
+  };
+
+  window.approveAdminTeacher = async function (teacherId) {
+    const t = adminSchoolTeachers.find((item) => item.id === teacherId);
+    try {
+      await apiFetch(
+        `/api/admin/teachers/${encodeURIComponent(teacherId)}/approve`,
+        { method: 'POST', body: JSON.stringify({}) },
+        adminServerToken
+      );
+      notify(`Akun guru ${t?.name || ''} disetujui dan siap digunakan untuk login.`, 'success');
+      await window.loadAdminSchoolTeachers();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  };
+
+  window.rejectAdminTeacher = async function (teacherId) {
+    const t = adminSchoolTeachers.find((item) => item.id === teacherId);
+    const ok = typeof window.showConfirm === 'function'
+      ? await window.showConfirm(`Tolak pendaftaran guru "${t?.name || ''}" (${t?.email || ''})?`, 'Tolak Pendaftaran Guru')
+      : true;
+    if (!ok) return;
+    try {
+      await apiFetch(
+        `/api/admin/teachers/${encodeURIComponent(teacherId)}/reject`,
+        { method: 'POST', body: JSON.stringify({ reason: 'Ditolak oleh Admin Pengelola sekolah.' }) },
+        adminServerToken
+      );
+      notify('Pendaftaran guru ditolak.', 'info');
+      await window.loadAdminSchoolTeachers();
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  };
+
+  window.deleteAdminTeacher = async function (teacherId) {
+    const t = adminSchoolTeachers.find((item) => item.id === teacherId);
+    const ok = typeof window.showConfirm === 'function'
+      ? await window.showConfirm(`Hapus akun guru "${t?.name || ''}" (${t?.email || ''}) dari sekolah Anda?`, 'Hapus Guru Sekolah')
+      : true;
+    if (!ok) return;
+    try {
+      await apiFetch(`/api/admin/teachers/${encodeURIComponent(teacherId)}`, { method: 'DELETE' }, adminServerToken);
+      notify('Akun guru sekolah berhasil dihapus.', 'success');
+      await window.loadAdminSchoolTeachers();
     } catch (err) {
       notify(err.message, 'error');
     }
