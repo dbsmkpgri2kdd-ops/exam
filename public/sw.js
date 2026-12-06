@@ -1,4 +1,4 @@
-const CACHE_NAME = 'prida-exambro-2026-v17';
+const CACHE_NAME = 'prida-exambro-2026-v19';
 const APP_SHELL = ['/', '/cbt-exam.html'];
 
 self.addEventListener('install', event => {
